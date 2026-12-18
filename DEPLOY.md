@@ -311,4 +311,4 @@ If hosting directly from your Windows Laragon machine (`C:\laragon\www\letscode`
 | Submissions stay in **Queued** forever | Queue worker is not running. | Start `php artisan queue:work` (or check `supervisorctl status`). |
 | `System Error` / Connection timed out | App server cannot reach `JUDGE0_URL`. | Verify `JUDGE0_URL` in `.env`, run `php artisan config:clear`, and test `curl http://172.16.3.21:2358/about`. |
 | New Judge0 languages not appearing | Language table not synced. | Run `php artisan judge0:sync-languages`. |
-| `419 Page Expired` or CSRF errors on login | `APP_URL` / `SESSION_DOMAIN` mismatch. | Ensure `APP_URL` in `.env` matches the exact URL students visit, and run `php artisan config:clear`. |
+| `419 Page Expired` or login redirects/logs out behind Cloudflare Tunnel | Proxy `X-Forwarded-Proto` / `APP_URL` mismatch or stale config cache. | Ensure the latest code (`trustProxies(at: '*')`) is deployed, set `APP_URL=https://your-tunnel-domain` and `SESSION_DOMAIN=null` in `.env`, and run `php artisan config:clear && php artisan config:cache` (or `docker compose up -d --build`). |
