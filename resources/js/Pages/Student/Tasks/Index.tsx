@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
-import { Head, Link, router } from '@inertiajs/react';
-import { CheckCircle2, Circle, Clock, Search, Trophy } from 'lucide-react';
+import { Head, Link, router, useForm } from '@inertiajs/react';
+import { BookOpen, CheckCircle2, Circle, Clock, KeyRound, Lock, Search, Trophy } from 'lucide-react';
 import AppLayout from '@/Components/AppLayout';
 import { DifficultyBadge } from '@/Components/StatusBadge';
 
@@ -9,6 +9,9 @@ interface TaskListItem {
     title: string;
     slug: string;
     difficulty: 'easy' | 'medium' | 'hard';
+    visibility: 'public' | 'private';
+    classroom_id: number | null;
+    classroom_name: string | null;
     teacher_name: string | null;
     due_at: string | null;
     test_cases_count: number;
@@ -31,6 +34,8 @@ export default function StudentTasksIndex({ tasks, filters }: Props) {
     const [search, setSearch] = useState(filters.search ?? '');
     const [difficulty, setDifficulty] = useState(filters.difficulty ?? '');
 
+    const unlockForm = useForm({ code: '' });
+
     const applyFilters = (nextSearch: string, nextDifficulty: string) => {
         router.get(
             '/tasks',
@@ -44,15 +49,22 @@ export default function StudentTasksIndex({ tasks, filters }: Props) {
         applyFilters(search, difficulty);
     };
 
+    const handleUnlock = (e: React.FormEvent) => {
+        e.preventDefault();
+        unlockForm.post('/tasks/unlock', {
+            preserveScroll: true,
+        });
+    };
+
     return (
         <AppLayout>
             <Head title="Problems" />
-            <div className="max-w-6xl mx-auto px-4 sm:px-6 py-8">
-                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-6">
+            <div className="max-w-6xl mx-auto px-4 sm:px-6 py-8 space-y-6">
+                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
                     <div>
                         <h1 className="text-2xl font-bold tracking-tight text-white">Coding Problems</h1>
                         <p className="text-sm text-slate-400 mt-0.5">
-                            Solve tasks, run against sample cases, and submit for automated Judge0 grading.
+                            Public tasks, class assignments, and private tasks you&apos;ve unlocked.
                         </p>
                     </div>
 
@@ -83,11 +95,56 @@ export default function StudentTasksIndex({ tasks, filters }: Props) {
                     </form>
                 </div>
 
+                {/* Unlock Private Task Card */}
+                <form
+                    onSubmit={handleUnlock}
+                    className="rounded-xl border border-slate-800 bg-slate-900/70 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                >
+                    <div className="flex items-center gap-3">
+                        <div className="h-9 w-9 rounded-lg bg-amber-500/15 border border-amber-500/30 flex items-center justify-center text-amber-400 shrink-0">
+                            <KeyRound className="w-4 h-4" />
+                        </div>
+                        <div>
+                            <div className="text-sm font-semibold text-white">Have a private task code?</div>
+                            <div className="text-xs text-slate-400">
+                                Enter the 6-digit code shared by your teacher to unlock a private task.
+                            </div>
+                        </div>
+                    </div>
+
+                    <div className="flex flex-col sm:items-end">
+                        <div className="flex items-center gap-2">
+                            <input
+                                type="text"
+                                inputMode="numeric"
+                                maxLength={6}
+                                value={unlockForm.data.code}
+                                onChange={(e) =>
+                                    unlockForm.setData('code', e.target.value.replace(/\D/g, '').slice(0, 6))
+                                }
+                                placeholder="6-digit code"
+                                className="w-36 rounded-lg border border-slate-700 bg-slate-950 px-3 py-1.5 font-mono text-sm tracking-widest text-center text-white placeholder-slate-500 focus:border-amber-500 focus:outline-none"
+                                required
+                            />
+                            <button
+                                type="submit"
+                                disabled={unlockForm.processing || unlockForm.data.code.length !== 6}
+                                className="rounded-lg bg-amber-600 hover:bg-amber-500 disabled:opacity-50 px-4 py-1.5 text-xs font-semibold text-white transition cursor-pointer"
+                            >
+                                {unlockForm.processing ? 'Unlocking...' : 'Unlock Task'}
+                            </button>
+                        </div>
+                        {unlockForm.errors.code && (
+                            <p className="mt-1 text-xs text-rose-400">{unlockForm.errors.code}</p>
+                        )}
+                    </div>
+                </form>
+
                 {tasks.length === 0 ? (
                     <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-12 text-center">
-                        <p className="text-slate-300 font-medium">No published problems found.</p>
+                        <p className="text-slate-300 font-medium">No accessible problems found.</p>
                         <p className="text-xs text-slate-500 mt-1">
-                            Teachers can create and publish problems from the Teacher Studio.
+                            Join a class in <Link href="/classes" className="text-sky-400 hover:underline">Classes</Link> or unlock a private task using a 6-digit code above.
                         </p>
                     </div>
                 ) : (
@@ -122,12 +179,29 @@ export default function StudentTasksIndex({ tasks, filters }: Props) {
                                             )}
                                         </td>
                                         <td className="px-4 py-3.5">
-                                            <Link
-                                                href={`/tasks/${task.slug}`}
-                                                className="font-semibold text-slate-100 hover:text-sky-400 transition block"
-                                            >
-                                                {task.title}
-                                            </Link>
+                                            <div className="flex flex-wrap items-center gap-2">
+                                                <Link
+                                                    href={`/tasks/${task.slug}`}
+                                                    className="font-semibold text-slate-100 hover:text-sky-400 transition"
+                                                >
+                                                    {task.title}
+                                                </Link>
+                                                {task.classroom_name && (
+                                                    <Link
+                                                        href={`/classes/${task.classroom_id}`}
+                                                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-emerald-500/10 border border-emerald-500/25 text-[11px] text-emerald-300 hover:bg-emerald-500/20"
+                                                    >
+                                                        <BookOpen className="w-3 h-3" />
+                                                        {task.classroom_name}
+                                                    </Link>
+                                                )}
+                                                {task.visibility === 'private' && (
+                                                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-amber-500/10 border border-amber-500/25 text-[11px] text-amber-300">
+                                                        <Lock className="w-3 h-3" />
+                                                        Private
+                                                    </span>
+                                                )}
+                                            </div>
                                             <div className="flex items-center gap-3 text-xs text-slate-500 mt-0.5">
                                                 {task.teacher_name && <span>By {task.teacher_name}</span>}
                                                 <span>{task.test_cases_count} test cases</span>

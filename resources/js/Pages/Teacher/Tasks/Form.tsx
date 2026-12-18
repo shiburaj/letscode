@@ -7,10 +7,14 @@ import {
     ArrowLeft,
     BarChart3,
     Check,
+    Copy,
     Eye,
     EyeOff,
+    Globe,
+    Lock,
     PlayCircle,
     Plus,
+    RefreshCw,
     Save,
     Trash2,
     Upload,
@@ -18,8 +22,15 @@ import {
 import AppLayout from '@/Components/AppLayout';
 import { JudgeLanguage, TeacherTestCase } from '@/types';
 
+interface ClassroomOption {
+    id: number;
+    name: string;
+    section: string | null;
+}
+
 interface EditableTask {
     id: number;
+    classroom_id: number | null;
     title: string;
     slug: string;
     description: string;
@@ -27,6 +38,8 @@ interface EditableTask {
     time_limit_sec: number;
     memory_limit_kb: number;
     is_published: boolean;
+    visibility: 'public' | 'private';
+    access_code: string | null;
     due_at: string | null;
     languages: {
         id: number;
@@ -40,10 +53,13 @@ interface EditableTask {
 interface Props {
     task: EditableTask | null;
     available_languages: JudgeLanguage[];
+    classrooms: ClassroomOption[];
+    default_classroom_id: number | null;
 }
 
-export default function TeacherTaskForm({ task, available_languages }: Props) {
+export default function TeacherTaskForm({ task, available_languages, classrooms, default_classroom_id }: Props) {
     const isEditing = task !== null;
+    const [copiedCode, setCopiedCode] = useState(false);
 
     const initialSelectedLangs = useMemo(() => {
         if (task) {
@@ -55,6 +71,7 @@ export default function TeacherTaskForm({ task, available_languages }: Props) {
     }, [task, available_languages]);
 
     const { data, setData, post, put, processing, errors } = useForm({
+        classroom_id: task?.classroom_id ?? default_classroom_id ?? '',
         title: task?.title ?? '',
         description:
             task?.description ??
@@ -63,6 +80,7 @@ export default function TeacherTaskForm({ task, available_languages }: Props) {
         time_limit_sec: task?.time_limit_sec ?? 2,
         memory_limit_kb: task?.memory_limit_kb ?? 128000,
         is_published: task?.is_published ?? false,
+        visibility: task?.visibility ?? 'public',
         due_at: task?.due_at ?? '',
         languages: initialSelectedLangs,
     });
@@ -72,7 +90,6 @@ export default function TeacherTaskForm({ task, available_languages }: Props) {
         initialSelectedLangs[0]?.id ?? available_languages[0]?.id ?? 0
     );
 
-    // New test case form state
     const tcForm = useForm({
         stdin: '',
         expected_output: '',
@@ -80,7 +97,6 @@ export default function TeacherTaskForm({ task, available_languages }: Props) {
         points: 25,
     });
 
-    // Bulk import form state
     const [importFiles, setImportFiles] = useState<FileList | null>(null);
     const [importPoints, setImportPoints] = useState(10);
     const [importSample, setImportSample] = useState(false);
@@ -115,6 +131,17 @@ export default function TeacherTaskForm({ task, available_languages }: Props) {
         } else {
             post('/teacher/tasks');
         }
+    };
+
+    const handleRegenerateCode = () => {
+        if (!task) return;
+        router.post(`/teacher/tasks/${task.slug}/regenerate-code`, {}, { preserveScroll: true });
+    };
+
+    const copyAccessCode = (code: string) => {
+        navigator.clipboard?.writeText(code);
+        setCopiedCode(true);
+        window.setTimeout(() => setCopiedCode(false), 1800);
     };
 
     const handleAddTestCase = (e: React.FormEvent) => {
@@ -184,7 +211,7 @@ export default function TeacherTaskForm({ task, available_languages }: Props) {
                                 {isEditing ? `Edit Task: ${task?.title}` : 'Create New Coding Task'}
                             </h1>
                             <p className="text-xs text-slate-400 mt-0.5">
-                                Configure problem statement, resource limits, allowed languages, and test cases.
+                                Configure visibility (public/private), class assignment, limits, languages, and test cases.
                             </p>
                         </div>
                     </div>
@@ -264,29 +291,112 @@ export default function TeacherTaskForm({ task, available_languages }: Props) {
                         </div>
                     </div>
 
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-center">
-                        <div>
-                            <label className="block text-xs font-medium text-slate-300 mb-1.5">
-                                Due Date (optional)
-                            </label>
-                            <input
-                                type="datetime-local"
-                                value={data.due_at}
-                                onChange={(e) => setData('due_at', e.target.value)}
-                                className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white focus:border-sky-500 focus:outline-none"
-                            />
+                    {/* Class Assignment, Visibility & Publish */}
+                    <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-start rounded-lg border border-slate-800 bg-slate-950/60 p-4">
+                        <div className="md:col-span-4">
+                            <label className="block text-xs font-medium text-slate-300 mb-1.5">Assign to Class</label>
+                            <select
+                                value={data.classroom_id}
+                                onChange={(e) => setData('classroom_id', e.target.value ? Number(e.target.value) : '')}
+                                className="w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-sm text-white focus:border-sky-500 focus:outline-none"
+                            >
+                                <option value="">None (Standalone / All Students)</option>
+                                {classrooms.map((c) => (
+                                    <option key={c.id} value={c.id}>
+                                        {c.name}{c.section ? ` (${c.section})` : ''}
+                                    </option>
+                                ))}
+                            </select>
+                            <p className="mt-1 text-[11px] text-slate-500">
+                                Public class tasks are visible only to students enrolled in that class.
+                            </p>
                         </div>
 
-                        <div className="pt-5">
-                            <label className="inline-flex items-center gap-2.5 cursor-pointer select-none">
+                        <div className="md:col-span-5">
+                            <label className="block text-xs font-medium text-slate-300 mb-1.5">Task Visibility</label>
+                            <div className="grid grid-cols-2 gap-2">
+                                <button
+                                    type="button"
+                                    onClick={() => setData('visibility', 'public')}
+                                    className={`flex items-center justify-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-semibold transition cursor-pointer ${
+                                        data.visibility === 'public'
+                                            ? 'border-emerald-500/60 bg-emerald-500/15 text-emerald-300'
+                                            : 'border-slate-700 bg-slate-900 text-slate-400 hover:text-white'
+                                    }`}
+                                >
+                                    <Globe className="w-3.5 h-3.5" />
+                                    Public
+                                </button>
+                                <button
+                                    type="button"
+                                    onClick={() => setData('visibility', 'private')}
+                                    className={`flex items-center justify-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-semibold transition cursor-pointer ${
+                                        data.visibility === 'private'
+                                            ? 'border-amber-500/60 bg-amber-500/15 text-amber-300'
+                                            : 'border-slate-700 bg-slate-900 text-slate-400 hover:text-white'
+                                    }`}
+                                >
+                                    <Lock className="w-3.5 h-3.5" />
+                                    Private (6-digit code)
+                                </button>
+                            </div>
+
+                            {data.visibility === 'private' && (
+                                <div className="mt-2 flex flex-wrap items-center gap-2 text-xs">
+                                    {isEditing && task?.access_code ? (
+                                        <>
+                                            <span className="text-slate-400">Access Code:</span>
+                                            <span className="px-2.5 py-1 rounded bg-amber-500/15 border border-amber-500/30 font-mono font-bold tracking-widest text-amber-300">
+                                                {task.access_code}
+                                            </span>
+                                            <button
+                                                type="button"
+                                                onClick={() => copyAccessCode(task.access_code!)}
+                                                className="inline-flex items-center gap-1 px-2 py-1 rounded border border-slate-700 bg-slate-900 text-slate-300 hover:text-white cursor-pointer"
+                                            >
+                                                {copiedCode ? <Check className="w-3 h-3 text-emerald-400" /> : <Copy className="w-3 h-3" />}
+                                                {copiedCode ? 'Copied' : 'Copy'}
+                                            </button>
+                                            <button
+                                                type="button"
+                                                onClick={handleRegenerateCode}
+                                                className="inline-flex items-center gap-1 px-2 py-1 rounded border border-slate-700 bg-slate-900 text-slate-300 hover:text-white cursor-pointer"
+                                                title="Generate a new 6-digit code"
+                                            >
+                                                <RefreshCw className="w-3 h-3" />
+                                                New Code
+                                            </button>
+                                        </>
+                                    ) : (
+                                        <span className="text-[11px] text-amber-300/90">
+                                            A unique 6-digit access code will be generated when you save.
+                                        </span>
+                                    )}
+                                </div>
+                            )}
+                        </div>
+
+                        <div className="md:col-span-3 space-y-3">
+                            <div>
+                                <label className="block text-xs font-medium text-slate-300 mb-1.5">
+                                    Due Date (optional)
+                                </label>
+                                <input
+                                    type="datetime-local"
+                                    value={data.due_at}
+                                    onChange={(e) => setData('due_at', e.target.value)}
+                                    className="w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-1.5 text-xs text-white focus:border-sky-500 focus:outline-none"
+                                />
+                            </div>
+                            <label className="inline-flex items-center gap-2 cursor-pointer select-none">
                                 <input
                                     type="checkbox"
                                     checked={data.is_published}
                                     onChange={(e) => setData('is_published', e.target.checked)}
-                                    className="h-4 w-4 rounded border-slate-700 bg-slate-950 text-sky-500"
+                                    className="h-4 w-4 rounded border-slate-700 bg-slate-900 text-sky-500"
                                 />
-                                <span className="text-sm font-medium text-slate-200">
-                                    Publish task (visible to students)
+                                <span className="text-xs font-medium text-slate-200">
+                                    Published
                                 </span>
                             </label>
                         </div>
@@ -412,7 +522,7 @@ export default function TeacherTaskForm({ task, available_languages }: Props) {
                     </div>
                 </form>
 
-                {/* Test Case Manager (visible after task is created) */}
+                {/* Test Case Manager */}
                 {isEditing && task && (
                     <div className="rounded-xl border border-slate-800 bg-slate-900/70 p-6 space-y-6">
                         <div className="flex flex-wrap items-center justify-between gap-4">

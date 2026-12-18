@@ -102,7 +102,33 @@ Expected response: `"status":{"id":3,"description":"Accepted"}` and `"stdout":"4
 
 ---
 
-## Part 2: Deploying LetsCode (Linux Production Server)
+## Part 2: Deploying LetsCode with Docker Compose (Recommended)
+
+This repository includes [Dockerfile](Dockerfile) and [docker-compose.yml](docker-compose.yml) with four services:
+- `nginx`: Serves static Vite assets and proxies PHP requests to `app` (exposed on `APP_PORT`, default `8080`)
+- `app`: PHP 8.4-FPM application container (automatically runs migrations, syncs Judge0 languages, and caches config on startup)
+- `worker`: Dedicated Laravel queue worker (`php artisan queue:work`)
+- `mysql`: MySQL 8.0 database with persistent volume
+
+### Quick Start
+1. Ensure `.env` exists and has `APP_KEY` and `JUDGE0_URL` set (generate a key with `php artisan key:generate --show` if needed):
+   ```bash
+   cp .env.example .env
+   # Set APP_KEY=base64:... and JUDGE0_URL=http://172.16.3.21:2358 in .env
+   ```
+2. Build and start all containers:
+   ```bash
+   docker compose up -d --build
+   ```
+3. (Optional) Seed demo teacher/student accounts and sample coding tasks:
+   ```bash
+   docker compose exec app php artisan db:seed --force
+   ```
+4. Open `http://localhost:8080` (or your server IP on port `8080`).
+
+---
+
+## Part 3: Deploying LetsCode (Manual Linux Server)
 
 ### 2.1 Install Server Dependencies (Ubuntu 24.04 / 22.04)
 - **PHP 8.3+** (with `php-cli`, `php-fpm`, `php-mysql`, `php-mbstring`, `php-xml`, `php-bcmath`, `php-curl`, `php-zip`)
@@ -254,7 +280,7 @@ sudo supervisorctl status
 
 ---
 
-## Part 3: Deploying on Windows / Laragon (LAN Setup)
+## Part 4: Deploying on Windows / Laragon (LAN Setup)
 
 If hosting directly from your Windows Laragon machine (`C:\laragon\www\letscode`):
 
@@ -277,7 +303,7 @@ If hosting directly from your Windows Laragon machine (`C:\laragon\www\letscode`
 
 ---
 
-## Part 4: Troubleshooting Checklist
+## Part 5: Troubleshooting Checklist
 
 | Symptom | Cause | Fix |
 | :--- | :--- | :--- |

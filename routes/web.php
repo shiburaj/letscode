@@ -1,8 +1,10 @@
 <?php
 
 use App\Http\Controllers\Auth\AuthController;
+use App\Http\Controllers\Student\ClassroomController as StudentClassroomController;
 use App\Http\Controllers\Student\TaskController as StudentTaskController;
 use App\Http\Controllers\SubmissionController;
+use App\Http\Controllers\Teacher\ClassroomController as TeacherClassroomController;
 use App\Http\Controllers\Teacher\TaskController as TeacherTaskController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
@@ -29,7 +31,18 @@ Route::middleware('auth')->group(function () {
 
     // Student & Shared Problem Workspace
     Route::get('/tasks', [StudentTaskController::class, 'index'])->name('tasks.index');
+    Route::post('/tasks/unlock', [StudentTaskController::class, 'unlock'])
+        ->middleware('throttle:codes')
+        ->name('tasks.unlock');
     Route::get('/tasks/{task:slug}', [StudentTaskController::class, 'show'])->name('tasks.show');
+
+    // Student Classes (Google Classroom style)
+    Route::get('/classes', [StudentClassroomController::class, 'index'])->name('classes.index');
+    Route::post('/classes/join', [StudentClassroomController::class, 'join'])
+        ->middleware('throttle:codes')
+        ->name('classes.join');
+    Route::get('/classes/{classroom}', [StudentClassroomController::class, 'show'])->name('classes.show');
+    Route::delete('/classes/{classroom}/leave', [StudentClassroomController::class, 'leave'])->name('classes.leave');
 
     // Run & Submit Code (rate limited)
     Route::post('/tasks/{task:slug}/run', [SubmissionController::class, 'run'])
@@ -43,11 +56,25 @@ Route::middleware('auth')->group(function () {
 
     // Teacher Management Workspace
     Route::middleware('teacher')->prefix('teacher')->name('teacher.')->group(function () {
+        // Teacher Classes
+        Route::get('/classes', [TeacherClassroomController::class, 'index'])->name('classes.index');
+        Route::post('/classes', [TeacherClassroomController::class, 'store'])->name('classes.store');
+        Route::get('/classes/{classroom}', [TeacherClassroomController::class, 'show'])->name('classes.show');
+        Route::put('/classes/{classroom}', [TeacherClassroomController::class, 'update'])->name('classes.update');
+        Route::delete('/classes/{classroom}', [TeacherClassroomController::class, 'destroy'])->name('classes.destroy');
+        Route::post('/classes/{classroom}/regenerate-code', [TeacherClassroomController::class, 'regenerateCode'])
+            ->name('classes.regenerate-code');
+        Route::delete('/classes/{classroom}/students/{student}', [TeacherClassroomController::class, 'removeStudent'])
+            ->name('classes.students.remove');
+
+        // Teacher Tasks
         Route::get('/tasks', [TeacherTaskController::class, 'index'])->name('tasks.index');
         Route::get('/tasks/create', [TeacherTaskController::class, 'create'])->name('tasks.create');
         Route::post('/tasks', [TeacherTaskController::class, 'store'])->name('tasks.store');
         Route::get('/tasks/{task:slug}/edit', [TeacherTaskController::class, 'edit'])->name('tasks.edit');
         Route::put('/tasks/{task:slug}', [TeacherTaskController::class, 'update'])->name('tasks.update');
+        Route::post('/tasks/{task:slug}/regenerate-code', [TeacherTaskController::class, 'regenerateAccessCode'])
+            ->name('tasks.regenerate-code');
         Route::delete('/tasks/{task:slug}', [TeacherTaskController::class, 'destroy'])->name('tasks.destroy');
 
         Route::post('/tasks/{task:slug}/test-cases', [TeacherTaskController::class, 'storeTestCase'])

@@ -18,11 +18,23 @@ class TaskPolicy
             return true;
         }
 
-        if ($user->isTeacher()) {
-            return $task->teacher_id === $user->id || $task->is_published;
+        if ($user->isTeacher() && $task->teacher_id === $user->id) {
+            return true;
         }
 
-        return $task->is_published;
+        if (! $task->is_published) {
+            return false;
+        }
+
+        if ($task->isPrivate()) {
+            return $task->unlockedByUsers()->where('users.id', $user->id)->exists();
+        }
+
+        if ($task->classroom_id !== null) {
+            return $task->classroom()->whereHas('students', fn ($q) => $q->where('users.id', $user->id))->exists();
+        }
+
+        return true;
     }
 
     public function create(User $user): bool

@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
@@ -10,6 +11,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 #[Fillable([
     'teacher_id',
+    'classroom_id',
     'title',
     'slug',
     'description',
@@ -17,10 +19,15 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
     'time_limit_sec',
     'memory_limit_kb',
     'is_published',
+    'visibility',
+    'access_code',
     'due_at',
 ])]
 class Task extends Model
 {
+    public const VISIBILITY_PUBLIC = 'public';
+    public const VISIBILITY_PRIVATE = 'private';
+
     protected function casts(): array
     {
         return [
@@ -31,9 +38,26 @@ class Task extends Model
         ];
     }
 
+    public function isPrivate(): bool
+    {
+        return $this->visibility === self::VISIBILITY_PRIVATE;
+    }
+
     public function teacher(): BelongsTo
     {
         return $this->belongsTo(User::class, 'teacher_id');
+    }
+
+    public function classroom(): BelongsTo
+    {
+        return $this->belongsTo(Classroom::class, 'classroom_id');
+    }
+
+    public function unlockedByUsers(): BelongsToMany
+    {
+        return $this->belongsToMany(User::class, 'task_unlocks')
+            ->withPivot('unlocked_at')
+            ->withTimestamps();
     }
 
     public function languages(): BelongsToMany
@@ -60,5 +84,43 @@ class Task extends Model
     public function submissions(): HasMany
     {
         return $this->hasMany(Submission::class)->latest('id');
+    }
+
+    public function scopeAccessibleTo(Builder $query, User $user): Builder
+    {
+        if ($user->isAdmin()) {
+            return $query;
+        }
+
+        return $query->where('is_published', true)->where(function (Builder $q) use ($user) {
+            // 1. Public standalone tasks
+            $q->where(function (Builder $sub) {
+                $sub->where('visibility', self::VISIBILITY_PUBLIC)
+                    ->whereNull('classroom_id');
+            })
+            // 2. Public class tasks where the user is enrolled in the class
+            ->orWhere(function (Builder $sub) use ($user) {
+                $sub->where('visibility', self::VISIBILITY_PUBLIC)
+                    ->whereHas('classroom.students', fn (Builder $sq) => $sq->where('users.id', $user->id));
+            })
+            // 3. Private tasks unlocked by this user with the 6-digit access code
+            ->orWhere(function (Builder $sub) use ($user) {
+                $sub->where('visibility', self::VISIBILITY_PRIVATE)
+                    ->whereHas('unlockedByUsers', fn (Builder $uq) => $uq->where('users.id', $user->id));
+            })
+            // 4. Tasks owned by this teacher
+            ->when($user->isTeacher(), function (Builder $sub) use ($user) {
+                $sub->orWhere('teacher_id', $user->id);
+            });
+        });
+    }
+
+    public static function generateUniqueAccessCode(): string
+    {
+        do {
+            $code = str_pad((string) random_int(0, 999999), 6, '0', STR_PAD_LEFT);
+        } while (self::where('access_code', $code)->exists());
+
+        return $code;
     }
 }

@@ -1,6 +1,6 @@
 import React from 'react';
 import { Link, router, usePage } from '@inertiajs/react';
-import { Code2, GraduationCap, LogOut, Terminal } from 'lucide-react';
+import { BookOpen, Code2, GraduationCap, LogOut, Terminal, Users } from 'lucide-react';
 import { PageProps } from '@/types';
 
 interface AppLayoutProps {
@@ -37,14 +37,30 @@ export default function AppLayout({ children, fullHeight = false }: AppLayoutPro
                                 <Terminal className="w-3.5 h-3.5 text-slate-400" />
                                 Problems
                             </Link>
+                            <Link
+                                href="/classes"
+                                className="px-3 py-1.5 rounded-md text-slate-300 hover:text-white hover:bg-slate-800 transition flex items-center gap-1.5"
+                            >
+                                <BookOpen className="w-3.5 h-3.5 text-emerald-400" />
+                                Classes
+                            </Link>
                             {isTeacher && (
-                                <Link
-                                    href="/teacher/tasks"
-                                    className="px-3 py-1.5 rounded-md text-slate-300 hover:text-white hover:bg-slate-800 transition flex items-center gap-1.5"
-                                >
-                                    <GraduationCap className="w-3.5 h-3.5 text-sky-400" />
-                                    Teacher Studio
-                                </Link>
+                                <>
+                                    <Link
+                                        href="/teacher/tasks"
+                                        className="px-3 py-1.5 rounded-md text-slate-300 hover:text-white hover:bg-slate-800 transition flex items-center gap-1.5"
+                                    >
+                                        <GraduationCap className="w-3.5 h-3.5 text-sky-400" />
+                                        Teacher Tasks
+                                    </Link>
+                                    <Link
+                                        href="/teacher/classes"
+                                        className="px-3 py-1.5 rounded-md text-slate-300 hover:text-white hover:bg-slate-800 transition flex items-center gap-1.5"
+                                    >
+                                        <Users className="w-3.5 h-3.5 text-amber-400" />
+                                        Teacher Classes
+                                    </Link>
+                                </>
                             )}
                         </nav>
                     )}

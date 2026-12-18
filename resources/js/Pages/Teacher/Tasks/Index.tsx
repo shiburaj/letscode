@@ -1,6 +1,6 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Head, Link, router } from '@inertiajs/react';
-import { BarChart3, Edit3, Eye, EyeOff, Plus, PlayCircle, Trash2 } from 'lucide-react';
+import { BarChart3, BookOpen, Check, Copy, Edit3, Eye, EyeOff, Globe, Lock, Plus, PlayCircle, Trash2 } from 'lucide-react';
 import AppLayout from '@/Components/AppLayout';
 import { DifficultyBadge } from '@/Components/StatusBadge';
 
@@ -10,6 +10,10 @@ interface TeacherTaskItem {
     slug: string;
     difficulty: 'easy' | 'medium' | 'hard';
     is_published: boolean;
+    visibility: 'public' | 'private';
+    access_code: string | null;
+    classroom_id: number | null;
+    classroom_name: string | null;
     due_at: string | null;
     test_cases_count: number;
     submit_count: number;
@@ -18,6 +22,8 @@ interface TeacherTaskItem {
 }
 
 export default function TeacherTasksIndex({ tasks }: { tasks: TeacherTaskItem[] }) {
+    const [copiedId, setCopiedId] = useState<number | null>(null);
+
     const handleDelete = (task: TeacherTaskItem) => {
         if (!window.confirm(`Delete "${task.title}" and all its test cases and submissions?`)) {
             return;
@@ -25,25 +31,40 @@ export default function TeacherTasksIndex({ tasks }: { tasks: TeacherTaskItem[] 
         router.delete(`/teacher/tasks/${task.slug}`);
     };
 
+    const copyCode = (taskId: number, code: string) => {
+        navigator.clipboard?.writeText(code);
+        setCopiedId(taskId);
+        window.setTimeout(() => setCopiedId(null), 1800);
+    };
+
     return (
         <AppLayout>
-            <Head title="Teacher Studio" />
+            <Head title="Teacher Tasks" />
             <div className="max-w-6xl mx-auto px-4 sm:px-6 py-8">
                 <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-6">
                     <div>
-                        <h1 className="text-2xl font-bold tracking-tight text-white">Teacher Studio</h1>
+                        <h1 className="text-2xl font-bold tracking-tight text-white">Teacher Tasks</h1>
                         <p className="text-sm text-slate-400 mt-0.5">
-                            Create coding tasks, configure sample and hidden test cases, and review student grades.
+                            Manage public/private tasks, 6-digit access codes, class assignments, and test cases.
                         </p>
                     </div>
 
-                    <Link
-                        href="/teacher/tasks/create"
-                        className="inline-flex items-center gap-2 rounded-lg bg-sky-600 hover:bg-sky-500 px-4 py-2 text-sm font-semibold text-white transition"
-                    >
-                        <Plus className="w-4 h-4" />
-                        Create Task
-                    </Link>
+                    <div className="flex items-center gap-2">
+                        <Link
+                            href="/teacher/classes"
+                            className="inline-flex items-center gap-2 rounded-lg border border-slate-700 bg-slate-900 hover:bg-slate-800 px-3.5 py-2 text-sm font-semibold text-slate-200 transition"
+                        >
+                            <BookOpen className="w-4 h-4 text-amber-400" />
+                            Manage Classes
+                        </Link>
+                        <Link
+                            href="/teacher/tasks/create"
+                            className="inline-flex items-center gap-2 rounded-lg bg-sky-600 hover:bg-sky-500 px-4 py-2 text-sm font-semibold text-white transition"
+                        >
+                            <Plus className="w-4 h-4" />
+                            Create Task
+                        </Link>
+                    </div>
                 </div>
 
                 {tasks.length === 0 ? (
@@ -63,10 +84,10 @@ export default function TeacherTasksIndex({ tasks }: { tasks: TeacherTaskItem[] 
                             <thead className="border-b border-slate-800 bg-slate-900 text-xs uppercase tracking-wider text-slate-400">
                                 <tr>
                                     <th className="px-4 py-3">Title</th>
-                                    <th className="px-4 py-3">Difficulty</th>
-                                    <th className="px-4 py-3">Visibility</th>
+                                    <th className="px-4 py-3">Class</th>
+                                    <th className="px-4 py-3">Access</th>
+                                    <th className="px-4 py-3">Status</th>
                                     <th className="px-4 py-3 text-right">Cases / Pts</th>
-                                    <th className="px-4 py-3 text-right">Submissions</th>
                                     <th className="px-4 py-3 text-right">Actions</th>
                                 </tr>
                             </thead>
@@ -80,10 +101,52 @@ export default function TeacherTasksIndex({ tasks }: { tasks: TeacherTaskItem[] 
                                             >
                                                 {task.title}
                                             </Link>
-                                            <span className="text-xs text-slate-500 font-mono">{task.slug}</span>
+                                            <div className="mt-0.5 flex items-center gap-2">
+                                                <DifficultyBadge difficulty={task.difficulty} />
+                                                <span className="text-xs text-slate-500 font-mono">{task.submit_count} submissions</span>
+                                            </div>
+                                        </td>
+                                        <td className="px-4 py-3.5 text-xs">
+                                            {task.classroom_name ? (
+                                                <Link
+                                                    href={`/teacher/classes/${task.classroom_id}`}
+                                                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-slate-800 text-sky-300 hover:text-sky-200"
+                                                >
+                                                    <BookOpen className="w-3 h-3" />
+                                                    {task.classroom_name}
+                                                </Link>
+                                            ) : (
+                                                <span className="text-slate-500">All Students</span>
+                                            )}
                                         </td>
                                         <td className="px-4 py-3.5">
-                                            <DifficultyBadge difficulty={task.difficulty} />
+                                            {task.visibility === 'private' ? (
+                                                <div className="flex items-center gap-1.5">
+                                                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-300 border border-amber-500/30 text-[11px] font-medium">
+                                                        <Lock className="w-3 h-3" />
+                                                        Private
+                                                    </span>
+                                                    {task.access_code && (
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => copyCode(task.id, task.access_code!)}
+                                                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 font-mono text-xs text-amber-200 cursor-pointer"
+                                                            title="Copy 6-digit access code"
+                                                        >
+                                                            {task.access_code}
+                                                            {copiedId === task.id ? (
+                                                                <Check className="w-3 h-3 text-emerald-400" />
+                                                            ) : (
+                                                                <Copy className="w-3 h-3 text-slate-400" />
+                                                            )}
+                                                        </button>
+                                                    )}
+                                                </div>
+                                            ) : (
+                                                <span className="inline-flex items-center gap-1 text-xs text-slate-300">
+                                                    <Globe className="w-3.5 h-3.5 text-emerald-400" /> Public
+                                                </span>
+                                            )}
                                         </td>
                                         <td className="px-4 py-3.5">
                                             {task.is_published ? (
@@ -98,9 +161,6 @@ export default function TeacherTasksIndex({ tasks }: { tasks: TeacherTaskItem[] 
                                         </td>
                                         <td className="px-4 py-3.5 text-right font-mono text-xs text-slate-300">
                                             {task.test_cases_count} cases ({task.max_points} pts)
-                                        </td>
-                                        <td className="px-4 py-3.5 text-right font-mono text-xs text-slate-300">
-                                            {task.submit_count}
                                         </td>
                                         <td className="px-4 py-3.5">
                                             <div className="flex items-center justify-end gap-1.5">

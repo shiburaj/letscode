@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Submission;
 use App\Models\Task;
 use App\Support\SubmissionFormatter;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Inertia\Inertia;
@@ -20,8 +21,8 @@ class TaskController extends Controller
         $difficulty = (string) $request->string('difficulty');
 
         $query = Task::query()
-            ->where('is_published', true)
-            ->with(['teacher:id,name', 'languages:id,name,monaco_language'])
+            ->accessibleTo($user)
+            ->with(['teacher:id,name', 'classroom:id,name', 'languages:id,name,monaco_language'])
             ->withCount('testCases')
             ->withSum('testCases as max_points', 'points')
             ->orderByDesc('id');
@@ -61,6 +62,10 @@ class TaskController extends Controller
                 'title' => $task->title,
                 'slug' => $task->slug,
                 'difficulty' => $task->difficulty,
+                'visibility' => $task->visibility,
+                'is_published' => $task->is_published,
+                'classroom_id' => $task->classroom_id,
+                'classroom_name' => $task->classroom?->name,
                 'teacher_name' => $task->teacher?->name,
                 'due_at' => $task->due_at?->toIso8601String(),
                 'test_cases_count' => $task->test_cases_count,
@@ -84,6 +89,33 @@ class TaskController extends Controller
         ]);
     }
 
+    public function unlock(Request $request): RedirectResponse
+    {
+        $validated = $request->validate([
+            'code' => ['required', 'digits:6'],
+        ]);
+
+        $task = Task::query()
+            ->where('is_published', true)
+            ->where('visibility', Task::VISIBILITY_PRIVATE)
+            ->where('access_code', $validated['code'])
+            ->first();
+
+        if (! $task) {
+            return back()->withErrors([
+                'code' => 'Invalid or unavailable 6-digit task access code.',
+            ]);
+        }
+
+        $task->unlockedByUsers()->syncWithoutDetaching([
+            $request->user()->id => ['unlocked_at' => now()],
+        ]);
+
+        return redirect()
+            ->route('tasks.show', $task)
+            ->with('success', "Unlocked private task: {$task->title}");
+    }
+
     public function show(Request $request, Task $task): Response
     {
         Gate::authorize('view', $task);
@@ -92,6 +124,7 @@ class TaskController extends Controller
 
         $task->load([
             'teacher:id,name',
+            'classroom:id,name',
             'languages',
             'sampleTestCases',
         ]);
@@ -115,6 +148,8 @@ class TaskController extends Controller
                 'slug' => $task->slug,
                 'description' => $task->description,
                 'difficulty' => $task->difficulty,
+                'visibility' => $task->visibility,
+                'classroom_name' => $task->classroom?->name,
                 'time_limit_sec' => $task->time_limit_sec,
                 'memory_limit_kb' => $task->memory_limit_kb,
                 'is_published' => $task->is_published,

@@ -1,0 +1,91 @@
+services:
+  nginx:
+    build:
+      context: .
+      target: nginx
+    ports:
+      - "${APP_PORT:-8080}:80"
+    depends_on:
+      - app
+    restart: unless-stopped
+
+  app:
+    build:
+      context: .
+      target: app
+    environment:
+      APP_NAME: ${APP_NAME:-LetsCode}
+      APP_ENV: ${APP_ENV:-production}
+      APP_DEBUG: ${APP_DEBUG:-false}
+      APP_KEY: ${APP_KEY:?Set APP_KEY in .env (run php artisan key:generate --show)}
+      APP_URL: ${APP_URL:-http://localhost:8080}
+      DB_CONNECTION: mysql
+      DB_HOST: mysql
+      DB_PORT: 3306
+      DB_DATABASE: ${DB_DATABASE:-letscode}
+      DB_USERNAME: ${DB_USERNAME:-letscode}
+      DB_PASSWORD: ${DB_PASSWORD:-letscode_secret}
+      SESSION_DRIVER: database
+      CACHE_STORE: database
+      QUEUE_CONNECTION: database
+      JUDGE0_URL: ${JUDGE0_URL:-http://172.16.3.21:2358}
+      JUDGE0_TIMEOUT: ${JUDGE0_TIMEOUT:-15}
+      JUDGE0_MAX_BATCH_SIZE: ${JUDGE0_MAX_BATCH_SIZE:-20}
+    volumes:
+      - app_storage:/var/www/html/storage
+    depends_on:
+      mysql:
+        condition: service_healthy
+    restart: unless-stopped
+
+  worker:
+    build:
+      context: .
+      target: app
+    command: ["php", "artisan", "queue:work", "database", "--sleep=2", "--tries=2", "--timeout=120"]
+    environment:
+      APP_NAME: ${APP_NAME:-LetsCode}
+      APP_ENV: ${APP_ENV:-production}
+      APP_DEBUG: ${APP_DEBUG:-false}
+      APP_KEY: ${APP_KEY:?Set APP_KEY in .env (run php artisan key:generate --show)}
+      APP_URL: ${APP_URL:-http://localhost:8080}
+      DB_CONNECTION: mysql
+      DB_HOST: mysql
+      DB_PORT: 3306
+      DB_DATABASE: ${DB_DATABASE:-letscode}
+      DB_USERNAME: ${DB_USERNAME:-letscode}
+      DB_PASSWORD: ${DB_PASSWORD:-letscode_secret}
+      SESSION_DRIVER: database
+      CACHE_STORE: database
+      QUEUE_CONNECTION: database
+      JUDGE0_URL: ${JUDGE0_URL:-http://172.16.3.21:2358}
+      JUDGE0_TIMEOUT: ${JUDGE0_TIMEOUT:-15}
+      JUDGE0_MAX_BATCH_SIZE: ${JUDGE0_MAX_BATCH_SIZE:-20}
+    volumes:
+      - app_storage:/var/www/html/storage
+    depends_on:
+      app:
+        condition: service_started
+      mysql:
+        condition: service_healthy
+    restart: unless-stopped
+
+  mysql:
+    image: mysql:8.0
+    environment:
+      MYSQL_DATABASE: ${DB_DATABASE:-letscode}
+      MYSQL_USER: ${DB_USERNAME:-letscode}
+      MYSQL_PASSWORD: ${DB_PASSWORD:-letscode_secret}
+      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:-root_secret}
+    volumes:
+      - mysql_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u${DB_USERNAME:-letscode}", "-p${DB_PASSWORD:-letscode_secret}"]
+      interval: 5s
+      timeout: 5s
+      retries: 15
+    restart: unless-stopped
+
+volumes:
+  mysql_data:
+  app_storage:
