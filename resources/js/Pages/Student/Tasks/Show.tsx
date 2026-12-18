@@ -1,0 +1,675 @@
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { Head, Link } from '@inertiajs/react';
+import Editor from '@monaco-editor/react';
+import ReactMarkdown from 'react-markdown';
+import remarkGfm from 'remark-gfm';
+import {
+    AlertTriangle,
+    ArrowLeft,
+    CheckCircle2,
+    Clock,
+    Cpu,
+    History,
+    Loader2,
+    Play,
+    RotateCcw,
+    Send,
+    Terminal,
+    XCircle,
+} from 'lucide-react';
+import AppLayout from '@/Components/AppLayout';
+import { DifficultyBadge, VerdictBadge } from '@/Components/StatusBadge';
+import { JudgeLanguage, SampleTestCase, SubmissionItem } from '@/types';
+
+interface TaskDetail {
+    id: number;
+    title: string;
+    slug: string;
+    description: string;
+    difficulty: string;
+    time_limit_sec: number;
+    memory_limit_kb: number;
+    is_published: boolean;
+    due_at: string | null;
+    teacher_name: string | null;
+    languages: JudgeLanguage[];
+    sample_test_cases: SampleTestCase[];
+    total_test_cases: number;
+    max_points: number;
+}
+
+interface Props {
+    task: TaskDetail;
+    submissions: SubmissionItem[];
+    initial_code: string | null;
+    initial_language_id: number | null;
+}
+
+function getCsrfToken(): string {
+    return document.querySelector<HTMLMetaElement>('meta[name="csrf-token"]')?.content ?? '';
+}
+
+export default function StudentTaskShow({ task, submissions: initialSubmissions, initial_code, initial_language_id }: Props) {
+    const defaultLanguage = useMemo(() => {
+        if (initial_language_id) {
+            const match = task.languages.find((l) => l.id === initial_language_id);
+            if (match) return match;
+        }
+        return task.languages[0];
+    }, [task.languages, initial_language_id]);
+
+    const [selectedLangId, setSelectedLangId] = useState<number>(defaultLanguage?.id ?? 0);
+    const selectedLanguage = useMemo(
+        () => task.languages.find((l) => l.id === selectedLangId) ?? task.languages[0],
+        [task.languages, selectedLangId]
+    );
+
+    const [codeByLang, setCodeByLang] = useState<Record<number, string>>(() => {
+        const map: Record<number, string> = {};
+        task.languages.forEach((lang) => {
+            map[lang.id] = lang.starter_code ?? '';
+        });
+        if (initial_language_id && initial_code !== null) {
+            map[initial_language_id] = initial_code;
+        }
+        return map;
+    });
+
+    const [leftTab, setLeftTab] = useState<'description' | 'submissions'>('description');
+    const [consoleTab, setConsoleTab] = useState<'samples' | 'custom' | 'results'>('samples');
+    const [customStdin, setCustomStdin] = useState<string>(task.sample_test_cases[0]?.stdin ?? '');
+    const [useCustomInput, setUseCustomInput] = useState(false);
+
+    const [submissions, setSubmissions] = useState<SubmissionItem[]>(initialSubmissions);
+    const [activeSubmission, setActiveSubmission] = useState<SubmissionItem | null>(null);
+    const [isDispatching, setIsDispatching] = useState(false);
+    const [actionError, setActionError] = useState<string | null>(null);
+    const [queueWarning, setQueueWarning] = useState(false);
+
+    const pollTimerRef = useRef<number | null>(null);
+    const queueStartedAtRef = useRef<number | null>(null);
+
+    const currentCode = codeByLang[selectedLangId] ?? '';
+
+    useEffect(() => {
+        return () => {
+            if (pollTimerRef.current) {
+                window.clearTimeout(pollTimerRef.current);
+            }
+        };
+    }, []);
+
+    const pollSubmission = (submissionId: number) => {
+        if (pollTimerRef.current) {
+            window.clearTimeout(pollTimerRef.current);
+        }
+
+        const tick = async () => {
+            try {
+                const res = await fetch(`/submissions/${submissionId}`, {
+                    headers: { Accept: 'application/json' },
+                });
+                if (!res.ok) return;
+                const payload = await res.json();
+                const updated: SubmissionItem = payload.submission;
+                setActiveSubmission(updated);
+
+                if (updated.mode === 'submit') {
+                    setSubmissions((prev) => {
+                        const idx = prev.findIndex((s) => s.id === updated.id);
+                        if (idx === -1) return [updated, ...prev];
+                        const copy = [...prev];
+                        copy[idx] = updated;
+                        return copy;
+                    });
+                }
+
+                if (updated.status === 'queued' || updated.status === 'running') {
+                    if (
+                        updated.status === 'queued' &&
+                        queueStartedAtRef.current &&
+                        Date.now() - queueStartedAtRef.current > 6000
+                    ) {
+                        setQueueWarning(true);
+                    }
+                    pollTimerRef.current = window.setTimeout(tick, 900);
+                } else {
+                    setQueueWarning(false);
+                }
+            } catch {
+                pollTimerRef.current = window.setTimeout(tick, 1500);
+            }
+        };
+
+        pollTimerRef.current = window.setTimeout(tick, 600);
+    };
+
+    const triggerExecution = async (mode: 'run' | 'submit') => {
+        if (!selectedLanguage || isDispatching) return;
+
+        setIsDispatching(true);
+        setActionError(null);
+        setQueueWarning(false);
+        setConsoleTab('results');
+        queueStartedAtRef.current = Date.now();
+
+        try {
+            const url = mode === 'run' ? `/tasks/${task.slug}/run` : `/tasks/${task.slug}/submit`;
+            const body: Record<string, unknown> = {
+                judge_language_id: selectedLanguage.id,
+                source_code: currentCode,
+            };
+            if (mode === 'run' && useCustomInput) {
+                body.custom_stdin = customStdin;
+            }
+
+            const res = await fetch(url, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    Accept: 'application/json',
+                    'X-CSRF-TOKEN': getCsrfToken(),
+                },
+                body: JSON.stringify(body),
+            });
+
+            const data = await res.json();
+            if (!res.ok) {
+                setActionError(data.message || 'Failed to enqueue execution.');
+                setIsDispatching(false);
+                return;
+            }
+
+            const created: SubmissionItem = data.submission;
+            setActiveSubmission(created);
+            if (mode === 'submit') {
+                setSubmissions((prev) => [created, ...prev]);
+            }
+            pollSubmission(created.id);
+        } catch {
+            setActionError('Network error while contacting server.');
+        } finally {
+            setIsDispatching(false);
+        }
+    };
+
+    const handleResetStarter = () => {
+        if (!selectedLanguage) return;
+        setCodeByLang((prev) => ({
+            ...prev,
+            [selectedLanguage.id]: selectedLanguage.starter_code ?? '',
+        }));
+    };
+
+    const loadPastSubmission = (sub: SubmissionItem) => {
+        if (sub.source_code !== undefined) {
+            setSelectedLangId(sub.language_id);
+            setCodeByLang((prev) => ({ ...prev, [sub.language_id]: sub.source_code ?? '' }));
+        }
+        setActiveSubmission(sub);
+        setConsoleTab('results');
+    };
+
+    const isRunning =
+        isDispatching || activeSubmission?.status === 'queued' || activeSubmission?.status === 'running';
+
+    return (
+        <AppLayout fullHeight>
+            <Head title={task.title} />
+            <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12 bg-slate-950">
+                {/* Left Pane: Problem Description & Submissions */}
+                <section className="lg:col-span-5 flex flex-col min-h-0 border-r border-slate-800 bg-slate-900/50">
+                    <div className="px-4 py-2.5 border-b border-slate-800 flex items-center justify-between gap-2 bg-slate-900">
+                        <div className="flex items-center gap-1">
+                            <Link
+                                href="/tasks"
+                                className="p-1.5 rounded-md text-slate-400 hover:text-white hover:bg-slate-800 transition mr-1"
+                                title="Back to problems"
+                            >
+                                <ArrowLeft className="w-4 h-4" />
+                            </Link>
+                            <button
+                                type="button"
+                                onClick={() => setLeftTab('description')}
+                                className={`px-3 py-1 rounded-md text-xs font-semibold transition cursor-pointer ${
+                                    leftTab === 'description'
+                                        ? 'bg-slate-800 text-white'
+                                        : 'text-slate-400 hover:text-slate-200'
+                                }`}
+                            >
+                                Description
+                            </button>
+                            <button
+                                type="button"
+                                onClick={() => setLeftTab('submissions')}
+                                className={`px-3 py-1 rounded-md text-xs font-semibold transition flex items-center gap-1.5 cursor-pointer ${
+                                    leftTab === 'submissions'
+                                        ? 'bg-slate-800 text-white'
+                                        : 'text-slate-400 hover:text-slate-200'
+                                }`}
+                            >
+                                <History className="w-3.5 h-3.5" />
+                                Submissions ({submissions.length})
+                            </button>
+                        </div>
+
+                        {!task.is_published && (
+                            <span className="px-2 py-0.5 rounded bg-amber-500/15 text-amber-300 border border-amber-500/30 text-[11px] font-medium">
+                                Draft Preview
+                            </span>
+                        )}
+                    </div>
+
+                    <div className="flex-1 overflow-y-auto p-5">
+                        {leftTab === 'description' ? (
+                            <div>
+                                <div className="flex items-start justify-between gap-3 mb-3">
+                                    <h1 className="text-xl font-bold text-white">{task.title}</h1>
+                                    <DifficultyBadge difficulty={task.difficulty} />
+                                </div>
+
+                                <div className="flex flex-wrap items-center gap-3 text-xs text-slate-400 mb-5 pb-4 border-b border-slate-800">
+                                    <span className="inline-flex items-center gap-1">
+                                        <Clock className="w-3.5 h-3.5" /> {task.time_limit_sec}s limit
+                                    </span>
+                                    <span className="inline-flex items-center gap-1">
+                                        <Cpu className="w-3.5 h-3.5" /> {Math.round(task.memory_limit_kb / 1024)} MB
+                                    </span>
+                                    <span>
+                                        {task.total_test_cases} cases ({task.max_points} pts)
+                                    </span>
+                                </div>
+
+                                <div className="markdown-body text-sm">
+                                    <ReactMarkdown remarkPlugins={[remarkGfm]}>{task.description}</ReactMarkdown>
+                                </div>
+
+                                {task.sample_test_cases.length > 0 && (
+                                    <div className="mt-6 space-y-4">
+                                        <h3 className="text-sm font-semibold text-white">Sample Cases</h3>
+                                        {task.sample_test_cases.map((tc) => (
+                                            <div
+                                                key={tc.id}
+                                                className="rounded-lg border border-slate-800 bg-slate-950/70 p-3 text-xs font-mono space-y-2"
+                                            >
+                                                <div className="text-slate-400 font-sans font-semibold">
+                                                    Example {tc.case_number}
+                                                </div>
+                                                <div>
+                                                    <div className="text-[11px] text-slate-500 uppercase mb-1">Input</div>
+                                                    <pre className="bg-slate-900 rounded p-2 text-slate-200 whitespace-pre-wrap overflow-x-auto">
+                                                        {tc.stdin || '(empty)'}
+                                                    </pre>
+                                                </div>
+                                                <div>
+                                                    <div className="text-[11px] text-slate-500 uppercase mb-1">
+                                                        Expected Output
+                                                    </div>
+                                                    <pre className="bg-slate-900 rounded p-2 text-emerald-300 whitespace-pre-wrap overflow-x-auto">
+                                                        {tc.expected_output}
+                                                    </pre>
+                                                </div>
+                                            </div>
+                                        ))}
+                                    </div>
+                                )}
+                            </div>
+                        ) : (
+                            <div className="space-y-2.5">
+                                {submissions.length === 0 ? (
+                                    <p className="text-sm text-slate-400 text-center py-10">
+                                        No submissions yet. Write your solution and click Submit!
+                                    </p>
+                                ) : (
+                                    submissions.map((sub) => (
+                                        <button
+                                            key={sub.id}
+                                            type="button"
+                                            onClick={() => loadPastSubmission(sub)}
+                                            className="w-full text-left rounded-lg border border-slate-800 bg-slate-950/70 hover:border-slate-700 p-3 transition cursor-pointer"
+                                        >
+                                            <div className="flex items-center justify-between gap-2">
+                                                <VerdictBadge status={sub.status} verdict={sub.verdict} />
+                                                <span className="font-mono text-xs text-slate-300">
+                                                    {sub.score} / {sub.max_score} pts
+                                                </span>
+                                            </div>
+                                            <div className="mt-2 flex items-center justify-between text-xs text-slate-500">
+                                                <span>{sub.language_name}</span>
+                                                <span>
+                                                    {sub.passed_count}/{sub.total_count} passed
+                                                    {sub.max_time_ms !== null ? ` · ${sub.max_time_ms} ms` : ''}
+                                                </span>
+                                            </div>
+                                        </button>
+                                    ))
+                                )}
+                            </div>
+                        )}
+                    </div>
+                </section>
+
+                {/* Right Pane: Monaco Editor + Test/Result Console */}
+                <section className="lg:col-span-7 flex flex-col min-h-0">
+                    {/* Editor Toolbar */}
+                    <div className="px-4 py-2 border-b border-slate-800 bg-slate-900 flex items-center justify-between gap-3">
+                        <div className="flex items-center gap-2">
+                            <select
+                                value={selectedLangId}
+                                onChange={(e) => setSelectedLangId(Number(e.target.value))}
+                                className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-1.5 text-xs font-medium text-slate-100 focus:border-sky-500 focus:outline-none"
+                            >
+                                {task.languages.map((lang) => (
+                                    <option key={lang.id} value={lang.id}>
+                                        {lang.name}
+                                    </option>
+                                ))}
+                            </select>
+
+                            <button
+                                type="button"
+                                onClick={handleResetStarter}
+                                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-slate-700 hover:bg-slate-800 text-xs text-slate-300 transition cursor-pointer"
+                                title="Reset to starter code"
+                            >
+                                <RotateCcw className="w-3.5 h-3.5" />
+                                Reset
+                            </button>
+                        </div>
+
+                        <div className="flex items-center gap-2">
+                            <button
+                                type="button"
+                                disabled={isRunning || !selectedLanguage}
+                                onClick={() => triggerExecution('run')}
+                                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg border border-slate-700 bg-slate-800 hover:bg-slate-700 disabled:opacity-50 text-xs font-semibold text-slate-100 transition cursor-pointer"
+                            >
+                                {isRunning && activeSubmission?.mode === 'run' ? (
+                                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                                ) : (
+                                    <Play className="w-3.5 h-3.5 text-emerald-400" />
+                                )}
+                                {useCustomInput ? 'Run Custom' : 'Run Samples'}
+                            </button>
+
+                            <button
+                                type="button"
+                                disabled={isRunning || !selectedLanguage}
+                                onClick={() => triggerExecution('submit')}
+                                className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-xs font-semibold text-white transition cursor-pointer"
+                            >
+                                {isRunning && activeSubmission?.mode === 'submit' ? (
+                                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                                ) : (
+                                    <Send className="w-3.5 h-3.5" />
+                                )}
+                                Submit
+                            </button>
+                        </div>
+                    </div>
+
+                    {/* Monaco Editor */}
+                    <div className="flex-1 min-h-[260px]">
+                        <Editor
+                            height="100%"
+                            theme="vs-dark"
+                            language={selectedLanguage?.monaco_language ?? 'plaintext'}
+                            value={currentCode}
+                            onChange={(val) =>
+                                setCodeByLang((prev) => ({
+                                    ...prev,
+                                    [selectedLangId]: val ?? '',
+                                }))
+                            }
+                            options={{
+                                fontSize: 14,
+                                fontFamily: 'JetBrains Mono, monospace',
+                                minimap: { enabled: false },
+                                scrollBeyondLastLine: false,
+                                automaticLayout: true,
+                                tabSize: 4,
+                                padding: { top: 12 },
+                            }}
+                        />
+                    </div>
+
+                    {/* Bottom Console */}
+                    <div className="h-64 shrink-0 border-t border-slate-800 bg-slate-900/90 flex flex-col">
+                        <div className="px-4 py-2 border-b border-slate-800 flex items-center justify-between">
+                            <div className="flex items-center gap-1">
+                                <button
+                                    type="button"
+                                    onClick={() => {
+                                        setConsoleTab('samples');
+                                        setUseCustomInput(false);
+                                    }}
+                                    className={`px-2.5 py-1 rounded text-xs font-medium transition cursor-pointer ${
+                                        consoleTab === 'samples'
+                                            ? 'bg-slate-800 text-white'
+                                            : 'text-slate-400 hover:text-slate-200'
+                                    }`}
+                                >
+                                    Sample Cases ({task.sample_test_cases.length})
+                                </button>
+                                <button
+                                    type="button"
+                                    onClick={() => {
+                                        setConsoleTab('custom');
+                                        setUseCustomInput(true);
+                                    }}
+                                    className={`px-2.5 py-1 rounded text-xs font-medium transition cursor-pointer ${
+                                        consoleTab === 'custom'
+                                            ? 'bg-slate-800 text-white'
+                                            : 'text-slate-400 hover:text-slate-200'
+                                    }`}
+                                >
+                                    Custom Input
+                                </button>
+                                <button
+                                    type="button"
+                                    onClick={() => setConsoleTab('results')}
+                                    className={`px-2.5 py-1 rounded text-xs font-medium transition flex items-center gap-1.5 cursor-pointer ${
+                                        consoleTab === 'results'
+                                            ? 'bg-slate-800 text-white'
+                                            : 'text-slate-400 hover:text-slate-200'
+                                    }`}
+                                >
+                                    <Terminal className="w-3.5 h-3.5" />
+                                    Test Result
+                                </button>
+                            </div>
+
+                            <label className="flex items-center gap-1.5 text-xs text-slate-400 cursor-pointer">
+                                <input
+                                    type="checkbox"
+                                    checked={useCustomInput}
+                                    onChange={(e) => {
+                                        setUseCustomInput(e.target.checked);
+                                        if (e.target.checked) setConsoleTab('custom');
+                                    }}
+                                    className="rounded border-slate-700 bg-slate-950 text-sky-500"
+                                />
+                                Use Custom Stdin for Run
+                            </label>
+                        </div>
+
+                        <div className="flex-1 overflow-y-auto p-4">
+                            {actionError && (
+                                <div className="mb-3 rounded-lg border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-xs text-rose-300">
+                                    {actionError}
+                                </div>
+                            )}
+
+                            {consoleTab === 'samples' && (
+                                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                                    {task.sample_test_cases.map((tc) => (
+                                        <div
+                                            key={tc.id}
+                                            className="rounded-lg border border-slate-800 bg-slate-950 p-3 text-xs font-mono"
+                                        >
+                                            <div className="text-slate-400 font-sans font-semibold mb-1.5">
+                                                Sample #{tc.case_number}
+                                            </div>
+                                            <div className="text-[11px] text-slate-500">stdin:</div>
+                                            <pre className="text-slate-200 whitespace-pre-wrap mb-1.5">{tc.stdin}</pre>
+                                            <div className="text-[11px] text-slate-500">expected:</div>
+                                            <pre className="text-emerald-300 whitespace-pre-wrap">
+                                                {tc.expected_output}
+                                            </pre>
+                                        </div>
+                                    ))}
+                                </div>
+                            )}
+
+                            {consoleTab === 'custom' && (
+                                <div>
+                                    <label className="block text-xs text-slate-400 mb-1.5">
+                                        Custom Standard Input (stdin)
+                                    </label>
+                                    <textarea
+                                        value={customStdin}
+                                        onChange={(e) => setCustomStdin(e.target.value)}
+                                        rows={5}
+                                        className="w-full rounded-lg border border-slate-700 bg-slate-950 p-3 font-mono text-xs text-slate-100 focus:border-sky-500 focus:outline-none"
+                                        placeholder="Enter stdin for quick testing..."
+                                    />
+                                </div>
+                            )}
+
+                            {consoleTab === 'results' && (
+                                <div>
+                                    {!activeSubmission ? (
+                                        <p className="text-xs text-slate-500">
+                                            Click <strong>Run Samples</strong> or <strong>Submit</strong> to evaluate your code with Judge0.
+                                        </p>
+                                    ) : (
+                                        <div className="space-y-3">
+                                            <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-800">
+                                                <div className="flex items-center gap-3">
+                                                    <VerdictBadge
+                                                        status={activeSubmission.status}
+                                                        verdict={activeSubmission.verdict}
+                                                    />
+                                                    {activeSubmission.status === 'graded' && (
+                                                        <span className="text-xs text-slate-300 font-mono">
+                                                            {activeSubmission.passed_count}/{activeSubmission.total_count} passed
+                                                            {activeSubmission.mode === 'submit' &&
+                                                                ` · Score: ${activeSubmission.score}/${activeSubmission.max_score}`}
+                                                        </span>
+                                                    )}
+                                                </div>
+
+                                                {activeSubmission.max_time_ms !== null && (
+                                                    <span className="text-xs text-slate-400 font-mono">
+                                                        Peak: {activeSubmission.max_time_ms} ms ·{' '}
+                                                        {activeSubmission.max_memory_kb ?? 0} KB
+                                                    </span>
+                                                )}
+                                            </div>
+
+                                            {queueWarning && (
+                                                <div className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-300 flex items-center gap-2">
+                                                    <AlertTriangle className="w-4 h-4 shrink-0" />
+                                                    <span>
+                                                        Still waiting in queue. Make sure{' '}
+                                                        <code className="font-mono bg-slate-900 px-1 rounded">
+                                                            php artisan queue:work
+                                                        </code>{' '}
+                                                        is running.
+                                                    </span>
+                                                </div>
+                                            )}
+
+                                            {activeSubmission.error_message && (
+                                                <div className="rounded-lg border border-rose-500/30 bg-rose-500/10 p-3 text-xs text-rose-300 font-mono">
+                                                    {activeSubmission.error_message}
+                                                </div>
+                                            )}
+
+                                            <div className="space-y-2">
+                                                {activeSubmission.results.map((res) => (
+                                                    <div
+                                                        key={res.id}
+                                                        className="rounded-lg border border-slate-800 bg-slate-950 p-3 text-xs"
+                                                    >
+                                                        <div className="flex items-center justify-between gap-2 mb-1">
+                                                            <div className="flex items-center gap-2 font-semibold">
+                                                                {res.passed ? (
+                                                                    <CheckCircle2 className="w-4 h-4 text-emerald-400" />
+                                                                ) : (
+                                                                    <XCircle className="w-4 h-4 text-rose-400" />
+                                                                )}
+                                                                <span className="text-slate-200">
+                                                                    {res.is_custom
+                                                                        ? 'Custom Input Run'
+                                                                        : res.is_sample
+                                                                        ? `Sample Case #${res.case_number}`
+                                                                        : `Hidden Case #${res.case_number}`}
+                                                                </span>
+                                                                <span className="text-slate-400 font-normal">
+                                                                    — {res.status_description ?? 'Pending'}
+                                                                </span>
+                                                            </div>
+                                                            <span className="font-mono text-slate-400">
+                                                                {res.time_sec !== null
+                                                                    ? `${Math.round(res.time_sec * 1000)} ms`
+                                                                    : ''}
+                                                            </span>
+                                                        </div>
+
+                                                        {res.compile_output && (
+                                                            <pre className="mt-2 rounded bg-rose-950/50 border border-rose-500/20 p-2 font-mono text-rose-300 whitespace-pre-wrap overflow-x-auto">
+                                                                {res.compile_output}
+                                                            </pre>
+                                                        )}
+
+                                                        {res.stderr && (
+                                                            <pre className="mt-2 rounded bg-amber-950/40 border border-amber-500/20 p-2 font-mono text-amber-300 whitespace-pre-wrap overflow-x-auto">
+                                                                {res.stderr}
+                                                            </pre>
+                                                        )}
+
+                                                        {(res.is_sample || res.is_custom) && (
+                                                            <div className="mt-2 grid grid-cols-1 md:grid-cols-3 gap-2 font-mono">
+                                                                <div>
+                                                                    <div className="text-[10px] text-slate-500 uppercase">
+                                                                        Input
+                                                                    </div>
+                                                                    <pre className="mt-0.5 rounded bg-slate-900 p-2 text-slate-300 whitespace-pre-wrap">
+                                                                        {res.stdin || '(empty)'}
+                                                                    </pre>
+                                                                </div>
+                                                                <div>
+                                                                    <div className="text-[10px] text-slate-500 uppercase">
+                                                                        Your Output
+                                                                    </div>
+                                                                    <pre className="mt-0.5 rounded bg-slate-900 p-2 text-slate-100 whitespace-pre-wrap">
+                                                                        {res.stdout ?? '(empty)'}
+                                                                    </pre>
+                                                                </div>
+                                                                {!res.is_custom && (
+                                                                    <div>
+                                                                        <div className="text-[10px] text-slate-500 uppercase">
+                                                                            Expected
+                                                                        </div>
+                                                                        <pre className="mt-0.5 rounded bg-slate-900 p-2 text-emerald-300 whitespace-pre-wrap">
+                                                                            {res.expected_output ?? ''}
+                                                                        </pre>
+                                                                    </div>
+                                                                )}
+                                                            </div>
+                                                        )}
+                                                    </div>
+                                                ))}
+                                            </div>
+                                        </div>
+                                    )}
+                                </div>
+                            )}
+                        </div>
+                    </div>
+                </section>
+            </div>
+        </AppLayout>
+    );
+}
