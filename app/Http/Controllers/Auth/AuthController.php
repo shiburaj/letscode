@@ -35,6 +35,10 @@ class AuthController extends Controller
 
         $user = $request->user();
 
+        if ($user->isAdmin()) {
+            return redirect()->intended(route('admin.dashboard'));
+        }
+
         return redirect()->intended(
             $user->isTeacher() ? route('teacher.tasks.index') : route('tasks.index')
         );

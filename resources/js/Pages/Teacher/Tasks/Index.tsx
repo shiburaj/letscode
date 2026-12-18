@@ -40,11 +40,11 @@ export default function TeacherTasksIndex({ tasks }: { tasks: TeacherTaskItem[] 
     return (
         <AppLayout>
             <Head title="Teacher Tasks" />
-            <div className="max-w-6xl mx-auto px-4 sm:px-6 py-8">
+            <div className="max-w-6xl mx-auto px-4 sm:px-6 py-8 animate-fade-up">
                 <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-6">
                     <div>
-                        <h1 className="text-2xl font-bold tracking-tight text-white">Teacher Tasks</h1>
-                        <p className="text-sm text-slate-400 mt-0.5">
+                        <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">Teacher Tasks</h1>
+                        <p className="text-sm text-slate-500 dark:text-slate-400 mt-0.5">
                             Manage public/private tasks, 6-digit access codes, class assignments, and test cases.
                         </p>
                     </div>
@@ -52,14 +52,14 @@ export default function TeacherTasksIndex({ tasks }: { tasks: TeacherTaskItem[] 
                     <div className="flex items-center gap-2">
                         <Link
                             href="/teacher/classes"
-                            className="inline-flex items-center gap-2 rounded-lg border border-slate-700 bg-slate-900 hover:bg-slate-800 px-3.5 py-2 text-sm font-semibold text-slate-200 transition"
+                            className="inline-flex items-center gap-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 px-3.5 py-2 text-sm font-semibold text-slate-700 dark:text-slate-200 transition"
                         >
-                            <BookOpen className="w-4 h-4 text-amber-400" />
+                            <BookOpen className="w-4 h-4 text-amber-500 dark:text-amber-400" />
                             Manage Classes
                         </Link>
                         <Link
                             href="/teacher/tasks/create"
-                            className="inline-flex items-center gap-2 rounded-lg bg-sky-600 hover:bg-sky-500 px-4 py-2 text-sm font-semibold text-white transition"
+                            className="inline-flex items-center gap-2 rounded-lg bg-sky-600 hover:bg-sky-500 px-4 py-2 text-sm font-semibold text-white transition shadow-sm"
                         >
                             <Plus className="w-4 h-4" />
                             Create Task
@@ -68,8 +68,8 @@ export default function TeacherTasksIndex({ tasks }: { tasks: TeacherTaskItem[] 
                 </div>
 
                 {tasks.length === 0 ? (
-                    <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-12 text-center">
-                        <p className="text-slate-300 font-medium">You haven&apos;t created any tasks yet.</p>
+                    <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/60 p-12 text-center">
+                        <p className="text-slate-600 dark:text-slate-300 font-medium">You haven&apos;t created any tasks yet.</p>
                         <Link
                             href="/teacher/tasks/create"
                             className="mt-4 inline-flex items-center gap-2 rounded-lg bg-sky-600 hover:bg-sky-500 px-4 py-2 text-xs font-semibold text-white transition"
@@ -79,9 +79,9 @@ export default function TeacherTasksIndex({ tasks }: { tasks: TeacherTaskItem[] 
                         </Link>
                     </div>
                 ) : (
-                    <div className="overflow-hidden rounded-xl border border-slate-800 bg-slate-900/70">
+                    <div className="overflow-hidden rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/70 shadow-xs">
                         <table className="w-full text-left text-sm">
-                            <thead className="border-b border-slate-800 bg-slate-900 text-xs uppercase tracking-wider text-slate-400">
+                            <thead className="border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900 text-xs uppercase tracking-wider text-slate-500 dark:text-slate-400">
                                 <tr>
                                     <th className="px-4 py-3">Title</th>
                                     <th className="px-4 py-3">Class</th>
@@ -91,13 +91,13 @@ export default function TeacherTasksIndex({ tasks }: { tasks: TeacherTaskItem[] 
                                     <th className="px-4 py-3 text-right">Actions</th>
                                 </tr>
                             </thead>
-                            <tbody className="divide-y divide-slate-800/80">
+                            <tbody className="divide-y divide-slate-200 dark:divide-slate-800/80">
                                 {tasks.map((task) => (
-                                    <tr key={task.id} className="hover:bg-slate-800/40 transition">
+                                    <tr key={task.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/40 transition">
                                         <td className="px-4 py-3.5">
                                             <Link
                                                 href={`/teacher/tasks/${task.slug}/edit`}
-                                                className="font-semibold text-slate-100 hover:text-sky-400 transition block"
+                                                className="font-semibold text-slate-900 dark:text-slate-100 hover:text-sky-600 dark:hover:text-sky-400 transition block"
                                             >
                                                 {task.title}
                                             </Link>
@@ -110,7 +110,7 @@ export default function TeacherTasksIndex({ tasks }: { tasks: TeacherTaskItem[] 
                                             {task.classroom_name ? (
                                                 <Link
                                                     href={`/teacher/classes/${task.classroom_id}`}
-                                                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-slate-800 text-sky-300 hover:text-sky-200"
+                                                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-sky-700 dark:text-sky-300 hover:underline"
                                                 >
                                                     <BookOpen className="w-3 h-3" />
                                                     {task.classroom_name}
@@ -122,7 +122,7 @@ export default function TeacherTasksIndex({ tasks }: { tasks: TeacherTaskItem[] 
                                         <td className="px-4 py-3.5">
                                             {task.visibility === 'private' ? (
                                                 <div className="flex items-center gap-1.5">
-                                                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-300 border border-amber-500/30 text-[11px] font-medium">
+                                                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/30 text-[11px] font-medium">
                                                         <Lock className="w-3 h-3" />
                                                         Private
                                                     </span>
@@ -130,12 +130,12 @@ export default function TeacherTasksIndex({ tasks }: { tasks: TeacherTaskItem[] 
                                                         <button
                                                             type="button"
                                                             onClick={() => copyCode(task.id, task.access_code!)}
-                                                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 font-mono text-xs text-amber-200 cursor-pointer"
+                                                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 font-mono text-xs text-amber-700 dark:text-amber-200 cursor-pointer"
                                                             title="Copy 6-digit access code"
                                                         >
                                                             {task.access_code}
                                                             {copiedId === task.id ? (
-                                                                <Check className="w-3 h-3 text-emerald-400" />
+                                                                <Check className="w-3 h-3 text-emerald-500" />
                                                             ) : (
                                                                 <Copy className="w-3 h-3 text-slate-400" />
                                                             )}
@@ -143,14 +143,14 @@ export default function TeacherTasksIndex({ tasks }: { tasks: TeacherTaskItem[] 
                                                     )}
                                                 </div>
                                             ) : (
-                                                <span className="inline-flex items-center gap-1 text-xs text-slate-300">
-                                                    <Globe className="w-3.5 h-3.5 text-emerald-400" /> Public
+                                                <span className="inline-flex items-center gap-1 text-xs text-slate-600 dark:text-slate-300">
+                                                    <Globe className="w-3.5 h-3.5 text-emerald-500 dark:text-emerald-400" /> Public
                                                 </span>
                                             )}
                                         </td>
                                         <td className="px-4 py-3.5">
                                             {task.is_published ? (
-                                                <span className="inline-flex items-center gap-1 text-xs text-emerald-300">
+                                                <span className="inline-flex items-center gap-1 text-xs text-emerald-600 dark:text-emerald-300">
                                                     <Eye className="w-3.5 h-3.5" /> Published
                                                 </span>
                                             ) : (
@@ -159,28 +159,28 @@ export default function TeacherTasksIndex({ tasks }: { tasks: TeacherTaskItem[] 
                                                 </span>
                                             )}
                                         </td>
-                                        <td className="px-4 py-3.5 text-right font-mono text-xs text-slate-300">
+                                        <td className="px-4 py-3.5 text-right font-mono text-xs text-slate-600 dark:text-slate-300">
                                             {task.test_cases_count} cases ({task.max_points} pts)
                                         </td>
                                         <td className="px-4 py-3.5">
                                             <div className="flex items-center justify-end gap-1.5">
                                                 <Link
                                                     href={`/tasks/${task.slug}`}
-                                                    className="p-1.5 rounded-md text-slate-400 hover:text-emerald-300 hover:bg-slate-800 transition"
+                                                    className="p-1.5 rounded-md text-slate-400 hover:text-emerald-500 dark:hover:text-emerald-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition"
                                                     title="Test Solution in IDE"
                                                 >
                                                     <PlayCircle className="w-4 h-4" />
                                                 </Link>
                                                 <Link
                                                     href={`/teacher/tasks/${task.slug}/submissions`}
-                                                    className="p-1.5 rounded-md text-slate-400 hover:text-amber-300 hover:bg-slate-800 transition"
+                                                    className="p-1.5 rounded-md text-slate-400 hover:text-amber-500 dark:hover:text-amber-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition"
                                                     title="Submissions & Grades"
                                                 >
                                                     <BarChart3 className="w-4 h-4" />
                                                 </Link>
                                                 <Link
                                                     href={`/teacher/tasks/${task.slug}/edit`}
-                                                    className="p-1.5 rounded-md text-slate-400 hover:text-sky-300 hover:bg-slate-800 transition"
+                                                    className="p-1.5 rounded-md text-slate-400 hover:text-sky-500 dark:hover:text-sky-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition"
                                                     title="Edit Task & Test Cases"
                                                 >
                                                     <Edit3 className="w-4 h-4" />
@@ -188,7 +188,7 @@ export default function TeacherTasksIndex({ tasks }: { tasks: TeacherTaskItem[] 
                                                 <button
                                                     type="button"
                                                     onClick={() => handleDelete(task)}
-                                                    className="p-1.5 rounded-md text-slate-400 hover:text-rose-400 hover:bg-slate-800 transition cursor-pointer"
+                                                    className="p-1.5 rounded-md text-slate-400 hover:text-rose-500 dark:hover:text-rose-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
                                                     title="Delete Task"
                                                 >
                                                     <Trash2 className="w-4 h-4" />

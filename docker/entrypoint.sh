@@ -18,6 +18,7 @@ fi
 
 if [ "$1" = "php-fpm" ]; then
     php artisan migrate --force
+    php artisan admin:sync || true
     php artisan judge0:sync-languages || echo "Warning: Could not reach Judge0 at ${JUDGE0_URL} during startup."
     php artisan config:cache
     php artisan route:cache

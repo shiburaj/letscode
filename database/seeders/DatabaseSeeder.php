@@ -15,6 +15,8 @@ class DatabaseSeeder extends Seeder
 
     public function run(): void
     {
+        Artisan::call('admin:sync');
+
         if (JudgeLanguage::count() === 0) {
             try {
                 Artisan::call('judge0:sync-languages');

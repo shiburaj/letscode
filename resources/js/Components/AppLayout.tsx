@@ -1,6 +1,8 @@
 import React from 'react';
 import { Link, router, usePage } from '@inertiajs/react';
-import { BookOpen, Code2, GraduationCap, LogOut, Terminal, Users } from 'lucide-react';
+import { BookOpen, GraduationCap, LogOut, Shield, Terminal, Users } from 'lucide-react';
+import BrandLogo from '@/Components/BrandLogo';
+import ThemeToggle from '@/Components/ThemeToggle';
 import { PageProps } from '@/types';
 
 interface AppLayoutProps {
@@ -11,96 +13,116 @@ interface AppLayoutProps {
 export default function AppLayout({ children, fullHeight = false }: AppLayoutProps) {
     const { auth, flash } = usePage<PageProps>().props;
     const user = auth.user;
-    const isTeacher = user?.role === 'teacher' || user?.role === 'admin';
+    const isAdmin = user?.role === 'admin';
+    const isTeacher = user?.role === 'teacher' || isAdmin;
 
     const handleLogout = () => {
         router.post('/logout');
     };
 
     return (
-        <div className={`min-h-screen flex flex-col bg-slate-950 text-slate-100 ${fullHeight ? 'h-screen overflow-hidden' : ''}`}>
-            <header className="h-14 shrink-0 border-b border-slate-800 bg-slate-900/90 backdrop-blur px-4 sm:px-6 flex items-center justify-between">
-                <div className="flex items-center gap-6">
-                    <Link href={isTeacher ? '/teacher/tasks' : '/tasks'} className="flex items-center gap-2 font-semibold text-slate-100 hover:text-sky-400 transition">
-                        <div className="h-8 w-8 rounded-lg bg-sky-500/15 border border-sky-500/30 flex items-center justify-center text-sky-400">
-                            <Code2 className="w-4 h-4" />
-                        </div>
-                        <span className="tracking-tight text-base">LetsCode</span>
+        <div
+            className={`min-h-screen flex flex-col bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 transition-colors duration-200 ${
+                fullHeight ? 'h-screen overflow-hidden' : ''
+            }`}
+        >
+            <header className="h-14 shrink-0 border-b border-slate-200 dark:border-slate-800 bg-white/90 dark:bg-slate-900/90 backdrop-blur px-4 sm:px-6 flex items-center justify-between transition-colors">
+                <div className="flex items-center gap-5">
+                    <Link
+                        href={isAdmin ? '/admin' : isTeacher ? '/teacher/tasks' : '/tasks'}
+                        className="flex items-center"
+                    >
+                        <BrandLogo size="sm" />
                     </Link>
 
                     {user && (
-                        <nav className="flex items-center gap-1 text-sm">
+                        <nav className="flex items-center gap-1 text-sm overflow-x-auto">
                             <Link
                                 href="/tasks"
-                                className="px-3 py-1.5 rounded-md text-slate-300 hover:text-white hover:bg-slate-800 transition flex items-center gap-1.5"
+                                className="px-3 py-1.5 rounded-md text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition flex items-center gap-1.5 whitespace-nowrap"
                             >
-                                <Terminal className="w-3.5 h-3.5 text-slate-400" />
+                                <Terminal className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400" />
                                 Problems
                             </Link>
                             <Link
                                 href="/classes"
-                                className="px-3 py-1.5 rounded-md text-slate-300 hover:text-white hover:bg-slate-800 transition flex items-center gap-1.5"
+                                className="px-3 py-1.5 rounded-md text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition flex items-center gap-1.5 whitespace-nowrap"
                             >
-                                <BookOpen className="w-3.5 h-3.5 text-emerald-400" />
+                                <BookOpen className="w-3.5 h-3.5 text-emerald-500 dark:text-emerald-400" />
                                 Classes
                             </Link>
                             {isTeacher && (
                                 <>
                                     <Link
                                         href="/teacher/tasks"
-                                        className="px-3 py-1.5 rounded-md text-slate-300 hover:text-white hover:bg-slate-800 transition flex items-center gap-1.5"
+                                        className="px-3 py-1.5 rounded-md text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition flex items-center gap-1.5 whitespace-nowrap"
                                     >
-                                        <GraduationCap className="w-3.5 h-3.5 text-sky-400" />
+                                        <GraduationCap className="w-3.5 h-3.5 text-sky-500 dark:text-sky-400" />
                                         Teacher Tasks
                                     </Link>
                                     <Link
                                         href="/teacher/classes"
-                                        className="px-3 py-1.5 rounded-md text-slate-300 hover:text-white hover:bg-slate-800 transition flex items-center gap-1.5"
+                                        className="px-3 py-1.5 rounded-md text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition flex items-center gap-1.5 whitespace-nowrap"
                                     >
-                                        <Users className="w-3.5 h-3.5 text-amber-400" />
+                                        <Users className="w-3.5 h-3.5 text-amber-500 dark:text-amber-400" />
                                         Teacher Classes
                                     </Link>
                                 </>
+                            )}
+                            {isAdmin && (
+                                <Link
+                                    href="/admin"
+                                    className="px-3 py-1.5 rounded-md text-indigo-600 dark:text-indigo-300 hover:bg-indigo-50 dark:hover:bg-indigo-500/15 transition flex items-center gap-1.5 font-medium whitespace-nowrap"
+                                >
+                                    <Shield className="w-3.5 h-3.5" />
+                                    Admin
+                                </Link>
                             )}
                         </nav>
                     )}
                 </div>
 
-                {user && (
-                    <div className="flex items-center gap-3">
-                        <div className="hidden sm:flex items-center gap-2 text-xs">
-                            <span className="text-slate-300 font-medium">{user.name}</span>
-                            <span
-                                className={`px-2 py-0.5 rounded-full uppercase tracking-wider font-semibold text-[10px] ${
-                                    isTeacher
-                                        ? 'bg-sky-500/15 text-sky-300 border border-sky-500/30'
-                                        : 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/30'
-                                }`}
+                <div className="flex items-center gap-2.5">
+                    <ThemeToggle />
+
+                    {user && (
+                        <>
+                            <div className="hidden sm:flex items-center gap-2 text-xs pl-1">
+                                <span className="text-slate-700 dark:text-slate-300 font-medium">{user.name}</span>
+                                <span
+                                    className={`px-2 py-0.5 rounded-full uppercase tracking-wider font-semibold text-[10px] border ${
+                                        isAdmin
+                                            ? 'bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 border-indigo-500/30'
+                                            : isTeacher
+                                            ? 'bg-sky-500/15 text-sky-700 dark:text-sky-300 border-sky-500/30'
+                                            : 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30'
+                                    }`}
+                                >
+                                    {user.role}
+                                </span>
+                            </div>
+                            <button
+                                type="button"
+                                onClick={handleLogout}
+                                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-700 transition cursor-pointer"
                             >
-                                {user.role}
-                            </span>
-                        </div>
-                        <button
-                            type="button"
-                            onClick={handleLogout}
-                            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-xs font-medium text-slate-300 hover:text-white hover:bg-slate-800 border border-slate-800 transition cursor-pointer"
-                        >
-                            <LogOut className="w-3.5 h-3.5" />
-                            <span>Sign out</span>
-                        </button>
-                    </div>
-                )}
+                                <LogOut className="w-3.5 h-3.5" />
+                                <span className="hidden md:inline">Sign out</span>
+                            </button>
+                        </>
+                    )}
+                </div>
             </header>
 
             {(flash.success || flash.error) && (
-                <div className="px-4 sm:px-6 pt-3 shrink-0">
+                <div className="px-4 sm:px-6 pt-3 shrink-0 animate-fade-up">
                     {flash.success && (
-                        <div className="rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-4 py-2.5 text-sm text-emerald-300">
+                        <div className="rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-4 py-2.5 text-sm text-emerald-700 dark:text-emerald-300">
                             {flash.success}
                         </div>
                     )}
                     {flash.error && (
-                        <div className="rounded-lg border border-rose-500/30 bg-rose-500/10 px-4 py-2.5 text-sm text-rose-300">
+                        <div className="rounded-lg border border-rose-500/30 bg-rose-500/10 px-4 py-2.5 text-sm text-rose-700 dark:text-rose-300">
                             {flash.error}
                         </div>
                     )}

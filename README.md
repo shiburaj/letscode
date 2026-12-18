@@ -67,6 +67,10 @@ QUEUE_CONNECTION=database
 
 JUDGE0_URL=http://172.16.3.21:2358
 JUDGE0_TIMEOUT=15
+
+ADMIN_NAME="System Admin"
+ADMIN_EMAIL=admin@letscode.test
+ADMIN_PASSWORD=change-this-admin-password
 ```
 
 ---
@@ -74,9 +78,10 @@ JUDGE0_TIMEOUT=15
 ## Getting Started (Laragon)
 
 1. Ensure the MySQL database `letscode` exists and `.env` is configured.
-2. Run migrations, sync languages from Judge0, and seed demo data:
+2. Run migrations, sync the `.env` admin account and Judge0 languages, and seed demo data:
    ```sh
    php artisan migrate
+   php artisan admin:sync
    php artisan judge0:sync-languages
    php artisan db:seed
    ```
@@ -85,9 +90,10 @@ JUDGE0_TIMEOUT=15
    php artisan queue:work
    npm run dev
    ```
-4. Visit `http://letscode.test` (or `php artisan serve`) and sign in with the seeded demo accounts (password: `password`):
-   - **Teacher:** `teacher@letscode.test`
-   - **Student:** `student@letscode.test`
+4. Visit `http://letscode.test` (or `php artisan serve`) and sign in:
+   - **Admin:** Configured via `ADMIN_EMAIL` / `ADMIN_PASSWORD` in `.env`
+   - **Teacher:** `teacher@letscode.test` (password: `password`)
+   - **Student:** `student@letscode.test` (password: `password`)
 
 ---
 

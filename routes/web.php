@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Admin\AdminController;
 use App\Http\Controllers\Auth\AuthController;
 use App\Http\Controllers\Student\ClassroomController as StudentClassroomController;
 use App\Http\Controllers\Student\TaskController as StudentTaskController;
@@ -12,6 +13,10 @@ use Illuminate\Support\Facades\Route;
 Route::get('/', function (Request $request) {
     if (! $request->user()) {
         return redirect()->route('login');
+    }
+
+    if ($request->user()->isAdmin()) {
+        return redirect()->route('admin.dashboard');
     }
 
     return $request->user()->isTeacher()
@@ -90,5 +95,15 @@ Route::middleware('auth')->group(function () {
             ->name('tasks.submissions');
         Route::get('/tasks/{task:slug}/grades/export', [TeacherTaskController::class, 'exportGrades'])
             ->name('tasks.grades.export');
+    });
+
+    // System Administrator Panel
+    Route::middleware('admin')->prefix('admin')->name('admin.')->group(function () {
+        Route::get('/', [AdminController::class, 'index'])->name('dashboard');
+        Route::post('/users', [AdminController::class, 'storeUser'])->name('users.store');
+        Route::put('/users/{user}', [AdminController::class, 'updateUser'])->name('users.update');
+        Route::delete('/users/{user}', [AdminController::class, 'destroyUser'])->name('users.destroy');
+        Route::post('/languages/sync', [AdminController::class, 'syncLanguages'])->name('languages.sync');
+        Route::post('/languages/{language}/toggle', [AdminController::class, 'toggleLanguage'])->name('languages.toggle');
     });
 });

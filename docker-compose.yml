@@ -23,14 +23,17 @@ services:
       DB_HOST: mysql
       DB_PORT: 3306
       DB_DATABASE: ${DB_DATABASE:-letscode}
-      DB_USERNAME: ${DB_USERNAME:-letscode}
-      DB_PASSWORD: ${DB_PASSWORD:-letscode_secret}
+      DB_USERNAME: ${DOCKER_DB_USER:-letscode}
+      DB_PASSWORD: ${DOCKER_DB_PASSWORD:-letscode_secret}
       SESSION_DRIVER: database
       CACHE_STORE: database
       QUEUE_CONNECTION: database
       JUDGE0_URL: ${JUDGE0_URL:-http://172.16.3.21:2358}
       JUDGE0_TIMEOUT: ${JUDGE0_TIMEOUT:-15}
       JUDGE0_MAX_BATCH_SIZE: ${JUDGE0_MAX_BATCH_SIZE:-20}
+      ADMIN_NAME: ${ADMIN_NAME:-System Admin}
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
     volumes:
       - app_storage:/var/www/html/storage
     depends_on:
@@ -53,14 +56,17 @@ services:
       DB_HOST: mysql
       DB_PORT: 3306
       DB_DATABASE: ${DB_DATABASE:-letscode}
-      DB_USERNAME: ${DB_USERNAME:-letscode}
-      DB_PASSWORD: ${DB_PASSWORD:-letscode_secret}
+      DB_USERNAME: ${DOCKER_DB_USER:-letscode}
+      DB_PASSWORD: ${DOCKER_DB_PASSWORD:-letscode_secret}
       SESSION_DRIVER: database
       CACHE_STORE: database
       QUEUE_CONNECTION: database
       JUDGE0_URL: ${JUDGE0_URL:-http://172.16.3.21:2358}
       JUDGE0_TIMEOUT: ${JUDGE0_TIMEOUT:-15}
       JUDGE0_MAX_BATCH_SIZE: ${JUDGE0_MAX_BATCH_SIZE:-20}
+      ADMIN_NAME: ${ADMIN_NAME:-System Admin}
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
     volumes:
       - app_storage:/var/www/html/storage
     depends_on:
@@ -74,13 +80,13 @@ services:
     image: mysql:8.0
     environment:
       MYSQL_DATABASE: ${DB_DATABASE:-letscode}
-      MYSQL_USER: ${DB_USERNAME:-letscode}
-      MYSQL_PASSWORD: ${DB_PASSWORD:-letscode_secret}
-      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:-root_secret}
+      MYSQL_USER: ${DOCKER_DB_USER:-letscode}
+      MYSQL_PASSWORD: ${DOCKER_DB_PASSWORD:-letscode_secret}
+      MYSQL_ROOT_PASSWORD: ${DOCKER_DB_ROOT_PASSWORD:-root_secret}
     volumes:
       - mysql_data:/var/lib/mysql
     healthcheck:
-      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u${DB_USERNAME:-letscode}", "-p${DB_PASSWORD:-letscode_secret}"]
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u${DOCKER_DB_USER:-letscode}", "-p${DOCKER_DB_PASSWORD:-letscode_secret}"]
       interval: 5s
       timeout: 5s
       retries: 15

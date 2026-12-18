@@ -19,6 +19,7 @@ import {
 } from 'lucide-react';
 import AppLayout from '@/Components/AppLayout';
 import { DifficultyBadge, VerdictBadge } from '@/Components/StatusBadge';
+import { useTheme } from '@/hooks/useTheme';
 import { JudgeLanguage, SampleTestCase, SubmissionItem } from '@/types';
 
 interface TaskDetail {
@@ -50,6 +51,7 @@ function getCsrfToken(): string {
 }
 
 export default function StudentTaskShow({ task, submissions: initialSubmissions, initial_code, initial_language_id }: Props) {
+    const { isDark } = useTheme();
     const defaultLanguage = useMemo(() => {
         if (initial_language_id) {
             const match = task.languages.find((l) => l.id === initial_language_id);
@@ -216,14 +218,14 @@ export default function StudentTaskShow({ task, submissions: initialSubmissions,
     return (
         <AppLayout fullHeight>
             <Head title={task.title} />
-            <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12 bg-slate-950">
+            <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12 bg-slate-50 dark:bg-slate-950">
                 {/* Left Pane: Problem Description & Submissions */}
-                <section className="lg:col-span-5 flex flex-col min-h-0 border-r border-slate-800 bg-slate-900/50">
-                    <div className="px-4 py-2.5 border-b border-slate-800 flex items-center justify-between gap-2 bg-slate-900">
+                <section className="lg:col-span-5 flex flex-col min-h-0 border-r border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/50">
+                    <div className="px-4 py-2.5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2 bg-slate-100/80 dark:bg-slate-900">
                         <div className="flex items-center gap-1">
                             <Link
                                 href="/tasks"
-                                className="p-1.5 rounded-md text-slate-400 hover:text-white hover:bg-slate-800 transition mr-1"
+                                className="p-1.5 rounded-md text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200 dark:hover:bg-slate-800 transition mr-1"
                                 title="Back to problems"
                             >
                                 <ArrowLeft className="w-4 h-4" />
@@ -233,8 +235,8 @@ export default function StudentTaskShow({ task, submissions: initialSubmissions,
                                 onClick={() => setLeftTab('description')}
                                 className={`px-3 py-1 rounded-md text-xs font-semibold transition cursor-pointer ${
                                     leftTab === 'description'
-                                        ? 'bg-slate-800 text-white'
-                                        : 'text-slate-400 hover:text-slate-200'
+                                        ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-xs'
+                                        : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
                                 }`}
                             >
                                 Description
@@ -244,8 +246,8 @@ export default function StudentTaskShow({ task, submissions: initialSubmissions,
                                 onClick={() => setLeftTab('submissions')}
                                 className={`px-3 py-1 rounded-md text-xs font-semibold transition flex items-center gap-1.5 cursor-pointer ${
                                     leftTab === 'submissions'
-                                        ? 'bg-slate-800 text-white'
-                                        : 'text-slate-400 hover:text-slate-200'
+                                        ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-xs'
+                                        : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
                                 }`}
                             >
                                 <History className="w-3.5 h-3.5" />
@@ -264,11 +266,11 @@ export default function StudentTaskShow({ task, submissions: initialSubmissions,
                         {leftTab === 'description' ? (
                             <div>
                                 <div className="flex items-start justify-between gap-3 mb-3">
-                                    <h1 className="text-xl font-bold text-white">{task.title}</h1>
+                                    <h1 className="text-xl font-bold text-slate-900 dark:text-white">{task.title}</h1>
                                     <DifficultyBadge difficulty={task.difficulty} />
                                 </div>
 
-                                <div className="flex flex-wrap items-center gap-3 text-xs text-slate-400 mb-5 pb-4 border-b border-slate-800">
+                                <div className="flex flex-wrap items-center gap-3 text-xs text-slate-500 dark:text-slate-400 mb-5 pb-4 border-b border-slate-200 dark:border-slate-800">
                                     <span className="inline-flex items-center gap-1">
                                         <Clock className="w-3.5 h-3.5" /> {task.time_limit_sec}s limit
                                     </span>
@@ -286,18 +288,18 @@ export default function StudentTaskShow({ task, submissions: initialSubmissions,
 
                                 {task.sample_test_cases.length > 0 && (
                                     <div className="mt-6 space-y-4">
-                                        <h3 className="text-sm font-semibold text-white">Sample Cases</h3>
+                                        <h3 className="text-sm font-semibold text-slate-900 dark:text-white">Sample Cases</h3>
                                         {task.sample_test_cases.map((tc) => (
                                             <div
                                                 key={tc.id}
-                                                className="rounded-lg border border-slate-800 bg-slate-950/70 p-3 text-xs font-mono space-y-2"
+                                                className="rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/70 p-3 text-xs font-mono space-y-2"
                                             >
-                                                <div className="text-slate-400 font-sans font-semibold">
+                                                <div className="text-slate-500 dark:text-slate-400 font-sans font-semibold">
                                                     Example {tc.case_number}
                                                 </div>
                                                 <div>
                                                     <div className="text-[11px] text-slate-500 uppercase mb-1">Input</div>
-                                                    <pre className="bg-slate-900 rounded p-2 text-slate-200 whitespace-pre-wrap overflow-x-auto">
+                                                    <pre className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded p-2 text-slate-800 dark:text-slate-200 whitespace-pre-wrap overflow-x-auto">
                                                         {tc.stdin || '(empty)'}
                                                     </pre>
                                                 </div>
@@ -305,7 +307,7 @@ export default function StudentTaskShow({ task, submissions: initialSubmissions,
                                                     <div className="text-[11px] text-slate-500 uppercase mb-1">
                                                         Expected Output
                                                     </div>
-                                                    <pre className="bg-slate-900 rounded p-2 text-emerald-300 whitespace-pre-wrap overflow-x-auto">
+                                                    <pre className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded p-2 text-emerald-700 dark:text-emerald-300 whitespace-pre-wrap overflow-x-auto">
                                                         {tc.expected_output}
                                                     </pre>
                                                 </div>
@@ -317,7 +319,7 @@ export default function StudentTaskShow({ task, submissions: initialSubmissions,
                         ) : (
                             <div className="space-y-2.5">
                                 {submissions.length === 0 ? (
-                                    <p className="text-sm text-slate-400 text-center py-10">
+                                    <p className="text-sm text-slate-500 dark:text-slate-400 text-center py-10">
                                         No submissions yet. Write your solution and click Submit!
                                     </p>
                                 ) : (
@@ -326,11 +328,11 @@ export default function StudentTaskShow({ task, submissions: initialSubmissions,
                                             key={sub.id}
                                             type="button"
                                             onClick={() => loadPastSubmission(sub)}
-                                            className="w-full text-left rounded-lg border border-slate-800 bg-slate-950/70 hover:border-slate-700 p-3 transition cursor-pointer"
+                                            className="w-full text-left rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/70 hover:border-sky-400 dark:hover:border-slate-700 p-3 transition cursor-pointer"
                                         >
                                             <div className="flex items-center justify-between gap-2">
                                                 <VerdictBadge status={sub.status} verdict={sub.verdict} />
-                                                <span className="font-mono text-xs text-slate-300">
+                                                <span className="font-mono text-xs text-slate-700 dark:text-slate-300">
                                                     {sub.score} / {sub.max_score} pts
                                                 </span>
                                             </div>
@@ -352,12 +354,12 @@ export default function StudentTaskShow({ task, submissions: initialSubmissions,
                 {/* Right Pane: Monaco Editor + Test/Result Console */}
                 <section className="lg:col-span-7 flex flex-col min-h-0">
                     {/* Editor Toolbar */}
-                    <div className="px-4 py-2 border-b border-slate-800 bg-slate-900 flex items-center justify-between gap-3">
+                    <div className="px-4 py-2 border-b border-slate-200 dark:border-slate-800 bg-slate-100/80 dark:bg-slate-900 flex items-center justify-between gap-3">
                         <div className="flex items-center gap-2">
                             <select
                                 value={selectedLangId}
                                 onChange={(e) => setSelectedLangId(Number(e.target.value))}
-                                className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-1.5 text-xs font-medium text-slate-100 focus:border-sky-500 focus:outline-none"
+                                className="rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-1.5 text-xs font-medium text-slate-900 dark:text-slate-100 focus:border-sky-500 focus:outline-none"
                             >
                                 {task.languages.map((lang) => (
                                     <option key={lang.id} value={lang.id}>
@@ -369,7 +371,7 @@ export default function StudentTaskShow({ task, submissions: initialSubmissions,
                             <button
                                 type="button"
                                 onClick={handleResetStarter}
-                                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-slate-700 hover:bg-slate-800 text-xs text-slate-300 transition cursor-pointer"
+                                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-transparent hover:bg-slate-200 dark:hover:bg-slate-800 text-xs text-slate-700 dark:text-slate-300 transition cursor-pointer"
                                 title="Reset to starter code"
                             >
                                 <RotateCcw className="w-3.5 h-3.5" />
@@ -382,12 +384,12 @@ export default function StudentTaskShow({ task, submissions: initialSubmissions,
                                 type="button"
                                 disabled={isRunning || !selectedLanguage}
                                 onClick={() => triggerExecution('run')}
-                                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg border border-slate-700 bg-slate-800 hover:bg-slate-700 disabled:opacity-50 text-xs font-semibold text-slate-100 transition cursor-pointer"
+                                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 disabled:opacity-50 text-xs font-semibold text-slate-800 dark:text-slate-100 transition cursor-pointer"
                             >
                                 {isRunning && activeSubmission?.mode === 'run' ? (
                                     <Loader2 className="w-3.5 h-3.5 animate-spin" />
                                 ) : (
-                                    <Play className="w-3.5 h-3.5 text-emerald-400" />
+                                    <Play className="w-3.5 h-3.5 text-emerald-500 dark:text-emerald-400" />
                                 )}
                                 {useCustomInput ? 'Run Custom' : 'Run Samples'}
                             </button>
@@ -396,7 +398,7 @@ export default function StudentTaskShow({ task, submissions: initialSubmissions,
                                 type="button"
                                 disabled={isRunning || !selectedLanguage}
                                 onClick={() => triggerExecution('submit')}
-                                className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-xs font-semibold text-white transition cursor-pointer"
+                                className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-xs font-semibold text-white transition cursor-pointer shadow-sm"
                             >
                                 {isRunning && activeSubmission?.mode === 'submit' ? (
                                     <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -412,7 +414,7 @@ export default function StudentTaskShow({ task, submissions: initialSubmissions,
                     <div className="flex-1 min-h-[260px]">
                         <Editor
                             height="100%"
-                            theme="vs-dark"
+                            theme={isDark ? 'vs-dark' : 'light'}
                             language={selectedLanguage?.monaco_language ?? 'plaintext'}
                             value={currentCode}
                             onChange={(val) =>
@@ -434,8 +436,8 @@ export default function StudentTaskShow({ task, submissions: initialSubmissions,
                     </div>
 
                     {/* Bottom Console */}
-                    <div className="h-64 shrink-0 border-t border-slate-800 bg-slate-900/90 flex flex-col">
-                        <div className="px-4 py-2 border-b border-slate-800 flex items-center justify-between">
+                    <div className="h-64 shrink-0 border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 flex flex-col">
+                        <div className="px-4 py-2 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
                             <div className="flex items-center gap-1">
                                 <button
                                     type="button"
@@ -445,8 +447,8 @@ export default function StudentTaskShow({ task, submissions: initialSubmissions,
                                     }}
                                     className={`px-2.5 py-1 rounded text-xs font-medium transition cursor-pointer ${
                                         consoleTab === 'samples'
-                                            ? 'bg-slate-800 text-white'
-                                            : 'text-slate-400 hover:text-slate-200'
+                                            ? 'bg-slate-200 dark:bg-slate-800 text-slate-900 dark:text-white'
+                                            : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
                                     }`}
                                 >
                                     Sample Cases ({task.sample_test_cases.length})
@@ -459,8 +461,8 @@ export default function StudentTaskShow({ task, submissions: initialSubmissions,
                                     }}
                                     className={`px-2.5 py-1 rounded text-xs font-medium transition cursor-pointer ${
                                         consoleTab === 'custom'
-                                            ? 'bg-slate-800 text-white'
-                                            : 'text-slate-400 hover:text-slate-200'
+                                            ? 'bg-slate-200 dark:bg-slate-800 text-slate-900 dark:text-white'
+                                            : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
                                     }`}
                                 >
                                     Custom Input
@@ -470,8 +472,8 @@ export default function StudentTaskShow({ task, submissions: initialSubmissions,
                                     onClick={() => setConsoleTab('results')}
                                     className={`px-2.5 py-1 rounded text-xs font-medium transition flex items-center gap-1.5 cursor-pointer ${
                                         consoleTab === 'results'
-                                            ? 'bg-slate-800 text-white'
-                                            : 'text-slate-400 hover:text-slate-200'
+                                            ? 'bg-slate-200 dark:bg-slate-800 text-slate-900 dark:text-white'
+                                            : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
                                     }`}
                                 >
                                     <Terminal className="w-3.5 h-3.5" />
@@ -479,7 +481,7 @@ export default function StudentTaskShow({ task, submissions: initialSubmissions,
                                 </button>
                             </div>
 
-                            <label className="flex items-center gap-1.5 text-xs text-slate-400 cursor-pointer">
+                            <label className="flex items-center gap-1.5 text-xs text-slate-600 dark:text-slate-400 cursor-pointer">
                                 <input
                                     type="checkbox"
                                     checked={useCustomInput}
@@ -487,7 +489,7 @@ export default function StudentTaskShow({ task, submissions: initialSubmissions,
                                         setUseCustomInput(e.target.checked);
                                         if (e.target.checked) setConsoleTab('custom');
                                     }}
-                                    className="rounded border-slate-700 bg-slate-950 text-sky-500"
+                                    className="rounded border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-sky-500"
                                 />
                                 Use Custom Stdin for Run
                             </label>
@@ -495,7 +497,7 @@ export default function StudentTaskShow({ task, submissions: initialSubmissions,
 
                         <div className="flex-1 overflow-y-auto p-4">
                             {actionError && (
-                                <div className="mb-3 rounded-lg border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-xs text-rose-300">
+                                <div className="mb-3 rounded-lg border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-xs text-rose-600 dark:text-rose-300">
                                     {actionError}
                                 </div>
                             )}
@@ -505,15 +507,15 @@ export default function StudentTaskShow({ task, submissions: initialSubmissions,
                                     {task.sample_test_cases.map((tc) => (
                                         <div
                                             key={tc.id}
-                                            className="rounded-lg border border-slate-800 bg-slate-950 p-3 text-xs font-mono"
+                                            className="rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 p-3 text-xs font-mono"
                                         >
-                                            <div className="text-slate-400 font-sans font-semibold mb-1.5">
+                                            <div className="text-slate-600 dark:text-slate-400 font-sans font-semibold mb-1.5">
                                                 Sample #{tc.case_number}
                                             </div>
                                             <div className="text-[11px] text-slate-500">stdin:</div>
-                                            <pre className="text-slate-200 whitespace-pre-wrap mb-1.5">{tc.stdin}</pre>
+                                            <pre className="text-slate-800 dark:text-slate-200 whitespace-pre-wrap mb-1.5">{tc.stdin}</pre>
                                             <div className="text-[11px] text-slate-500">expected:</div>
-                                            <pre className="text-emerald-300 whitespace-pre-wrap">
+                                            <pre className="text-emerald-700 dark:text-emerald-300 whitespace-pre-wrap">
                                                 {tc.expected_output}
                                             </pre>
                                         </div>
@@ -523,14 +525,14 @@ export default function StudentTaskShow({ task, submissions: initialSubmissions,
 
                             {consoleTab === 'custom' && (
                                 <div>
-                                    <label className="block text-xs text-slate-400 mb-1.5">
+                                    <label className="block text-xs text-slate-600 dark:text-slate-400 mb-1.5">
                                         Custom Standard Input (stdin)
                                     </label>
                                     <textarea
                                         value={customStdin}
                                         onChange={(e) => setCustomStdin(e.target.value)}
                                         rows={5}
-                                        className="w-full rounded-lg border border-slate-700 bg-slate-950 p-3 font-mono text-xs text-slate-100 focus:border-sky-500 focus:outline-none"
+                                        className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 p-3 font-mono text-xs text-slate-900 dark:text-slate-100 focus:border-sky-500 focus:outline-none"
                                         placeholder="Enter stdin for quick testing..."
                                     />
                                 </div>
@@ -544,14 +546,14 @@ export default function StudentTaskShow({ task, submissions: initialSubmissions,
                                         </p>
                                     ) : (
                                         <div className="space-y-3">
-                                            <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-800">
+                                            <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-200 dark:border-slate-800">
                                                 <div className="flex items-center gap-3">
                                                     <VerdictBadge
                                                         status={activeSubmission.status}
                                                         verdict={activeSubmission.verdict}
                                                     />
                                                     {activeSubmission.status === 'graded' && (
-                                                        <span className="text-xs text-slate-300 font-mono">
+                                                        <span className="text-xs text-slate-700 dark:text-slate-300 font-mono">
                                                             {activeSubmission.passed_count}/{activeSubmission.total_count} passed
                                                             {activeSubmission.mode === 'submit' &&
                                                                 ` · Score: ${activeSubmission.score}/${activeSubmission.max_score}`}
@@ -560,7 +562,7 @@ export default function StudentTaskShow({ task, submissions: initialSubmissions,
                                                 </div>
 
                                                 {activeSubmission.max_time_ms !== null && (
-                                                    <span className="text-xs text-slate-400 font-mono">
+                                                    <span className="text-xs text-slate-500 dark:text-slate-400 font-mono">
                                                         Peak: {activeSubmission.max_time_ms} ms ·{' '}
                                                         {activeSubmission.max_memory_kb ?? 0} KB
                                                     </span>
@@ -568,11 +570,11 @@ export default function StudentTaskShow({ task, submissions: initialSubmissions,
                                             </div>
 
                                             {queueWarning && (
-                                                <div className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-300 flex items-center gap-2">
+                                                <div className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-700 dark:text-amber-300 flex items-center gap-2">
                                                     <AlertTriangle className="w-4 h-4 shrink-0" />
                                                     <span>
                                                         Still waiting in queue. Make sure{' '}
-                                                        <code className="font-mono bg-slate-900 px-1 rounded">
+                                                        <code className="font-mono bg-slate-200 dark:bg-slate-900 px-1 rounded">
                                                             php artisan queue:work
                                                         </code>{' '}
                                                         is running.
@@ -581,7 +583,7 @@ export default function StudentTaskShow({ task, submissions: initialSubmissions,
                                             )}
 
                                             {activeSubmission.error_message && (
-                                                <div className="rounded-lg border border-rose-500/30 bg-rose-500/10 p-3 text-xs text-rose-300 font-mono">
+                                                <div className="rounded-lg border border-rose-500/30 bg-rose-500/10 p-3 text-xs text-rose-700 dark:text-rose-300 font-mono">
                                                     {activeSubmission.error_message}
                                                 </div>
                                             )}
@@ -590,27 +592,27 @@ export default function StudentTaskShow({ task, submissions: initialSubmissions,
                                                 {activeSubmission.results.map((res) => (
                                                     <div
                                                         key={res.id}
-                                                        className="rounded-lg border border-slate-800 bg-slate-950 p-3 text-xs"
+                                                        className="rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 p-3 text-xs"
                                                     >
                                                         <div className="flex items-center justify-between gap-2 mb-1">
                                                             <div className="flex items-center gap-2 font-semibold">
                                                                 {res.passed ? (
-                                                                    <CheckCircle2 className="w-4 h-4 text-emerald-400" />
+                                                                    <CheckCircle2 className="w-4 h-4 text-emerald-500 dark:text-emerald-400" />
                                                                 ) : (
-                                                                    <XCircle className="w-4 h-4 text-rose-400" />
+                                                                    <XCircle className="w-4 h-4 text-rose-500 dark:text-rose-400" />
                                                                 )}
-                                                                <span className="text-slate-200">
+                                                                <span className="text-slate-800 dark:text-slate-200">
                                                                     {res.is_custom
                                                                         ? 'Custom Input Run'
                                                                         : res.is_sample
                                                                         ? `Sample Case #${res.case_number}`
                                                                         : `Hidden Case #${res.case_number}`}
                                                                 </span>
-                                                                <span className="text-slate-400 font-normal">
+                                                                <span className="text-slate-500 dark:text-slate-400 font-normal">
                                                                     — {res.status_description ?? 'Pending'}
                                                                 </span>
                                                             </div>
-                                                            <span className="font-mono text-slate-400">
+                                                            <span className="font-mono text-slate-500 dark:text-slate-400">
                                                                 {res.time_sec !== null
                                                                     ? `${Math.round(res.time_sec * 1000)} ms`
                                                                     : ''}
@@ -618,13 +620,13 @@ export default function StudentTaskShow({ task, submissions: initialSubmissions,
                                                         </div>
 
                                                         {res.compile_output && (
-                                                            <pre className="mt-2 rounded bg-rose-950/50 border border-rose-500/20 p-2 font-mono text-rose-300 whitespace-pre-wrap overflow-x-auto">
+                                                            <pre className="mt-2 rounded bg-rose-500/10 border border-rose-500/20 p-2 font-mono text-rose-700 dark:text-rose-300 whitespace-pre-wrap overflow-x-auto">
                                                                 {res.compile_output}
                                                             </pre>
                                                         )}
 
                                                         {res.stderr && (
-                                                            <pre className="mt-2 rounded bg-amber-950/40 border border-amber-500/20 p-2 font-mono text-amber-300 whitespace-pre-wrap overflow-x-auto">
+                                                            <pre className="mt-2 rounded bg-amber-500/10 border border-amber-500/20 p-2 font-mono text-amber-700 dark:text-amber-300 whitespace-pre-wrap overflow-x-auto">
                                                                 {res.stderr}
                                                             </pre>
                                                         )}
@@ -635,7 +637,7 @@ export default function StudentTaskShow({ task, submissions: initialSubmissions,
                                                                     <div className="text-[10px] text-slate-500 uppercase">
                                                                         Input
                                                                     </div>
-                                                                    <pre className="mt-0.5 rounded bg-slate-900 p-2 text-slate-300 whitespace-pre-wrap">
+                                                                    <pre className="mt-0.5 rounded bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-2 text-slate-800 dark:text-slate-300 whitespace-pre-wrap">
                                                                         {res.stdin || '(empty)'}
                                                                     </pre>
                                                                 </div>
@@ -643,7 +645,7 @@ export default function StudentTaskShow({ task, submissions: initialSubmissions,
                                                                     <div className="text-[10px] text-slate-500 uppercase">
                                                                         Your Output
                                                                     </div>
-                                                                    <pre className="mt-0.5 rounded bg-slate-900 p-2 text-slate-100 whitespace-pre-wrap">
+                                                                    <pre className="mt-0.5 rounded bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-2 text-slate-900 dark:text-slate-100 whitespace-pre-wrap">
                                                                         {res.stdout ?? '(empty)'}
                                                                     </pre>
                                                                 </div>
@@ -652,7 +654,7 @@ export default function StudentTaskShow({ task, submissions: initialSubmissions,
                                                                         <div className="text-[10px] text-slate-500 uppercase">
                                                                             Expected
                                                                         </div>
-                                                                        <pre className="mt-0.5 rounded bg-slate-900 p-2 text-emerald-300 whitespace-pre-wrap">
+                                                                        <pre className="mt-0.5 rounded bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-2 text-emerald-700 dark:text-emerald-300 whitespace-pre-wrap">
                                                                             {res.expected_output ?? ''}
                                                                         </pre>
                                                                     </div>

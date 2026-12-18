@@ -25,11 +25,11 @@ export default function StudentClassesIndex({ classrooms }: { classrooms: Joined
     return (
         <AppLayout>
             <Head title="Classes" />
-            <div className="max-w-6xl mx-auto px-4 sm:px-6 py-8 space-y-6">
+            <div className="max-w-6xl mx-auto px-4 sm:px-6 py-8 space-y-6 animate-fade-up">
                 <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
                     <div>
-                        <h1 className="text-2xl font-bold tracking-tight text-white">My Classes</h1>
-                        <p className="text-sm text-slate-400 mt-0.5">
+                        <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">My Classes</h1>
+                        <p className="text-sm text-slate-500 dark:text-slate-400 mt-0.5">
                             Join a teacher&apos;s class with a class code to view all assigned tasks.
                         </p>
                     </div>
@@ -38,15 +38,15 @@ export default function StudentClassesIndex({ classrooms }: { classrooms: Joined
                 {/* Join Class Card */}
                 <form
                     onSubmit={handleJoin}
-                    className="rounded-xl border border-slate-800 bg-slate-900/70 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+                    className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/70 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-xs"
                 >
                     <div className="flex items-center gap-3">
-                        <div className="h-9 w-9 rounded-lg bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center text-emerald-400 shrink-0">
+                        <div className="h-9 w-9 rounded-lg bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center text-emerald-600 dark:text-emerald-400 shrink-0">
                             <PlusCircle className="w-4 h-4" />
                         </div>
                         <div>
-                            <div className="text-sm font-semibold text-white">Join a Class</div>
-                            <div className="text-xs text-slate-400">
+                            <div className="text-sm font-semibold text-slate-900 dark:text-white">Join a Class</div>
+                            <div className="text-xs text-slate-500 dark:text-slate-400">
                                 Enter the class code provided by your teacher.
                             </div>
                         </div>
@@ -60,7 +60,7 @@ export default function StudentClassesIndex({ classrooms }: { classrooms: Joined
                                 value={joinForm.data.join_code}
                                 onChange={(e) => joinForm.setData('join_code', e.target.value.toUpperCase())}
                                 placeholder="CLASS CODE"
-                                className="w-40 rounded-lg border border-slate-700 bg-slate-950 px-3 py-1.5 font-mono text-sm uppercase tracking-widest text-center text-white placeholder-slate-500 focus:border-emerald-500 focus:outline-none"
+                                className="w-40 rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-1.5 font-mono text-sm uppercase tracking-widest text-center text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 focus:border-emerald-500 focus:outline-none"
                                 required
                             />
                             <button
@@ -72,14 +72,14 @@ export default function StudentClassesIndex({ classrooms }: { classrooms: Joined
                             </button>
                         </div>
                         {joinForm.errors.join_code && (
-                            <p className="mt-1 text-xs text-rose-400">{joinForm.errors.join_code}</p>
+                            <p className="mt-1 text-xs text-rose-500 dark:text-rose-400">{joinForm.errors.join_code}</p>
                         )}
                     </div>
                 </form>
 
                 {classrooms.length === 0 ? (
-                    <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-12 text-center">
-                        <p className="text-slate-300 font-medium">You haven&apos;t joined any classes yet.</p>
+                    <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/60 p-12 text-center">
+                        <p className="text-slate-700 dark:text-slate-300 font-medium">You haven&apos;t joined any classes yet.</p>
                         <p className="text-xs text-slate-500 mt-1">
                             Ask your teacher for a class code and enter it above.
                         </p>
@@ -90,31 +90,31 @@ export default function StudentClassesIndex({ classrooms }: { classrooms: Joined
                             <Link
                                 key={c.id}
                                 href={`/classes/${c.id}`}
-                                className="group rounded-xl border border-slate-800 bg-slate-900/70 hover:border-sky-500/50 p-5 flex flex-col justify-between transition"
+                                className="group rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/70 hover:border-sky-500/60 hover:-translate-y-0.5 p-5 flex flex-col justify-between transition shadow-xs"
                             >
                                 <div>
                                     <div className="flex items-start justify-between gap-2">
-                                        <div className="h-9 w-9 rounded-lg bg-sky-500/15 border border-sky-500/30 flex items-center justify-center text-sky-400">
+                                        <div className="h-9 w-9 rounded-lg bg-sky-500/15 border border-sky-500/30 flex items-center justify-center text-sky-600 dark:text-sky-400">
                                             <BookOpen className="w-4 h-4" />
                                         </div>
                                         {c.section && (
-                                            <span className="px-2 py-0.5 rounded bg-slate-800 text-[11px] text-slate-300">
+                                            <span className="px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-[11px] text-slate-600 dark:text-slate-300">
                                                 {c.section}
                                             </span>
                                         )}
                                     </div>
-                                    <h2 className="mt-3 text-lg font-bold text-white group-hover:text-sky-400 transition">
+                                    <h2 className="mt-3 text-lg font-bold text-slate-900 dark:text-white group-hover:text-sky-600 dark:group-hover:text-sky-400 transition">
                                         {c.name}
                                     </h2>
                                     {c.teacher_name && (
-                                        <p className="text-xs text-slate-400 mt-0.5">{c.teacher_name}</p>
+                                        <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">{c.teacher_name}</p>
                                     )}
                                     {c.description && (
-                                        <p className="mt-2 text-xs text-slate-400 line-clamp-2">{c.description}</p>
+                                        <p className="mt-2 text-xs text-slate-500 dark:text-slate-400 line-clamp-2">{c.description}</p>
                                     )}
                                 </div>
 
-                                <div className="mt-4 pt-3 border-t border-slate-800 flex items-center justify-between text-xs text-slate-400">
+                                <div className="mt-4 pt-3 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
                                     <span>{c.tasks_count} task(s)</span>
                                     <span className="inline-flex items-center gap-1">
                                         <Users className="w-3.5 h-3.5" /> {c.students_count}

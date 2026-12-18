@@ -59,11 +59,11 @@ export default function StudentTasksIndex({ tasks, filters }: Props) {
     return (
         <AppLayout>
             <Head title="Problems" />
-            <div className="max-w-6xl mx-auto px-4 sm:px-6 py-8 space-y-6">
+            <div className="max-w-6xl mx-auto px-4 sm:px-6 py-8 space-y-6 animate-fade-up">
                 <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
                     <div>
-                        <h1 className="text-2xl font-bold tracking-tight text-white">Coding Problems</h1>
-                        <p className="text-sm text-slate-400 mt-0.5">
+                        <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">Coding Problems</h1>
+                        <p className="text-sm text-slate-500 dark:text-slate-400 mt-0.5">
                             Public tasks, class assignments, and private tasks you&apos;ve unlocked.
                         </p>
                     </div>
@@ -76,7 +76,7 @@ export default function StudentTasksIndex({ tasks, filters }: Props) {
                                 value={search}
                                 onChange={(e) => setSearch(e.target.value)}
                                 placeholder="Search problems..."
-                                className="pl-9 pr-3 py-1.5 rounded-lg border border-slate-700 bg-slate-900 text-sm text-slate-100 placeholder-slate-500 focus:border-sky-500 focus:outline-none w-52"
+                                className="pl-9 pr-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm text-slate-900 dark:text-slate-100 placeholder-slate-400 dark:placeholder-slate-500 focus:border-sky-500 focus:outline-none w-52"
                             />
                         </div>
                         <select
@@ -85,7 +85,7 @@ export default function StudentTasksIndex({ tasks, filters }: Props) {
                                 setDifficulty(e.target.value);
                                 applyFilters(search, e.target.value);
                             }}
-                            className="rounded-lg border border-slate-700 bg-slate-900 px-3 py-1.5 text-sm text-slate-200 focus:border-sky-500 focus:outline-none"
+                            className="rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-1.5 text-sm text-slate-800 dark:text-slate-200 focus:border-sky-500 focus:outline-none"
                         >
                             <option value="">All Levels</option>
                             <option value="easy">Easy</option>
@@ -98,15 +98,15 @@ export default function StudentTasksIndex({ tasks, filters }: Props) {
                 {/* Unlock Private Task Card */}
                 <form
                     onSubmit={handleUnlock}
-                    className="rounded-xl border border-slate-800 bg-slate-900/70 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                    className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/70 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-xs"
                 >
                     <div className="flex items-center gap-3">
-                        <div className="h-9 w-9 rounded-lg bg-amber-500/15 border border-amber-500/30 flex items-center justify-center text-amber-400 shrink-0">
+                        <div className="h-9 w-9 rounded-lg bg-amber-500/15 border border-amber-500/30 flex items-center justify-center text-amber-600 dark:text-amber-400 shrink-0">
                             <KeyRound className="w-4 h-4" />
                         </div>
                         <div>
-                            <div className="text-sm font-semibold text-white">Have a private task code?</div>
-                            <div className="text-xs text-slate-400">
+                            <div className="text-sm font-semibold text-slate-900 dark:text-white">Have a private task code?</div>
+                            <div className="text-xs text-slate-500 dark:text-slate-400">
                                 Enter the 6-digit code shared by your teacher to unlock a private task.
                             </div>
                         </div>
@@ -123,7 +123,7 @@ export default function StudentTasksIndex({ tasks, filters }: Props) {
                                     unlockForm.setData('code', e.target.value.replace(/\D/g, '').slice(0, 6))
                                 }
                                 placeholder="6-digit code"
-                                className="w-36 rounded-lg border border-slate-700 bg-slate-950 px-3 py-1.5 font-mono text-sm tracking-widest text-center text-white placeholder-slate-500 focus:border-amber-500 focus:outline-none"
+                                className="w-36 rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-1.5 font-mono text-sm tracking-widest text-center text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 focus:border-amber-500 focus:outline-none"
                                 required
                             />
                             <button
@@ -135,22 +135,22 @@ export default function StudentTasksIndex({ tasks, filters }: Props) {
                             </button>
                         </div>
                         {unlockForm.errors.code && (
-                            <p className="mt-1 text-xs text-rose-400">{unlockForm.errors.code}</p>
+                            <p className="mt-1 text-xs text-rose-500 dark:text-rose-400">{unlockForm.errors.code}</p>
                         )}
                     </div>
                 </form>
 
                 {tasks.length === 0 ? (
-                    <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-12 text-center">
-                        <p className="text-slate-300 font-medium">No accessible problems found.</p>
+                    <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/60 p-12 text-center">
+                        <p className="text-slate-700 dark:text-slate-300 font-medium">No accessible problems found.</p>
                         <p className="text-xs text-slate-500 mt-1">
-                            Join a class in <Link href="/classes" className="text-sky-400 hover:underline">Classes</Link> or unlock a private task using a 6-digit code above.
+                            Join a class in <Link href="/classes" className="text-sky-600 dark:text-sky-400 hover:underline">Classes</Link> or unlock a private task using a 6-digit code above.
                         </p>
                     </div>
                 ) : (
-                    <div className="overflow-hidden rounded-xl border border-slate-800 bg-slate-900/70">
+                    <div className="overflow-hidden rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/70 shadow-xs">
                         <table className="w-full text-left text-sm">
-                            <thead className="border-b border-slate-800 bg-slate-900 text-xs uppercase tracking-wider text-slate-400">
+                            <thead className="border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900 text-xs uppercase tracking-wider text-slate-500 dark:text-slate-400">
                                 <tr>
                                     <th className="px-4 py-3 w-12">Status</th>
                                     <th className="px-4 py-3">Problem</th>
@@ -160,21 +160,21 @@ export default function StudentTasksIndex({ tasks, filters }: Props) {
                                     <th className="px-4 py-3 text-right">Action</th>
                                 </tr>
                             </thead>
-                            <tbody className="divide-y divide-slate-800/80">
+                            <tbody className="divide-y divide-slate-200 dark:divide-slate-800/80">
                                 {tasks.map((task) => (
-                                    <tr key={task.id} className="hover:bg-slate-800/40 transition">
+                                    <tr key={task.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/40 transition">
                                         <td className="px-4 py-3.5">
                                             {task.progress_status === 'solved' ? (
                                                 <span title="Solved">
-                                                    <CheckCircle2 className="w-5 h-5 text-emerald-400" />
+                                                    <CheckCircle2 className="w-5 h-5 text-emerald-500 dark:text-emerald-400" />
                                                 </span>
                                             ) : task.progress_status === 'attempted' ? (
                                                 <span title="Attempted">
-                                                    <Clock className="w-5 h-5 text-amber-400" />
+                                                    <Clock className="w-5 h-5 text-amber-500 dark:text-amber-400" />
                                                 </span>
                                             ) : (
                                                 <span title="Not started">
-                                                    <Circle className="w-5 h-5 text-slate-600" />
+                                                    <Circle className="w-5 h-5 text-slate-300 dark:text-slate-600" />
                                                 </span>
                                             )}
                                         </td>
@@ -182,21 +182,21 @@ export default function StudentTasksIndex({ tasks, filters }: Props) {
                                             <div className="flex flex-wrap items-center gap-2">
                                                 <Link
                                                     href={`/tasks/${task.slug}`}
-                                                    className="font-semibold text-slate-100 hover:text-sky-400 transition"
+                                                    className="font-semibold text-slate-900 dark:text-slate-100 hover:text-sky-600 dark:hover:text-sky-400 transition"
                                                 >
                                                     {task.title}
                                                 </Link>
                                                 {task.classroom_name && (
                                                     <Link
                                                         href={`/classes/${task.classroom_id}`}
-                                                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-emerald-500/10 border border-emerald-500/25 text-[11px] text-emerald-300 hover:bg-emerald-500/20"
+                                                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-emerald-500/10 border border-emerald-500/25 text-[11px] text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/20"
                                                     >
                                                         <BookOpen className="w-3 h-3" />
                                                         {task.classroom_name}
                                                     </Link>
                                                 )}
                                                 {task.visibility === 'private' && (
-                                                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-amber-500/10 border border-amber-500/25 text-[11px] text-amber-300">
+                                                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-amber-500/10 border border-amber-500/25 text-[11px] text-amber-700 dark:text-amber-300">
                                                         <Lock className="w-3 h-3" />
                                                         Private
                                                     </span>
@@ -218,7 +218,7 @@ export default function StudentTasksIndex({ tasks, filters }: Props) {
                                                 {task.languages.slice(0, 3).map((lang) => (
                                                     <span
                                                         key={lang.id}
-                                                        className="px-2 py-0.5 rounded bg-slate-800 text-[11px] text-slate-300"
+                                                        className="px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-[11px] text-slate-700 dark:text-slate-300"
                                                     >
                                                         {lang.name.split(' ')[0]}
                                                     </span>
@@ -232,18 +232,18 @@ export default function StudentTasksIndex({ tasks, filters }: Props) {
                                         </td>
                                         <td className="px-4 py-3.5 text-right font-mono text-xs">
                                             {task.best_score !== null ? (
-                                                <span className="inline-flex items-center gap-1 text-slate-200">
-                                                    <Trophy className="w-3.5 h-3.5 text-amber-400" />
+                                                <span className="inline-flex items-center gap-1 text-slate-800 dark:text-slate-200">
+                                                    <Trophy className="w-3.5 h-3.5 text-amber-500 dark:text-amber-400" />
                                                     {task.best_score} / {task.max_points}
                                                 </span>
                                             ) : (
-                                                <span className="text-slate-500">— / {task.max_points}</span>
+                                                <span className="text-slate-400 dark:text-slate-500">— / {task.max_points}</span>
                                             )}
                                         </td>
                                         <td className="px-4 py-3.5 text-right">
                                             <Link
                                                 href={`/tasks/${task.slug}`}
-                                                className="inline-flex items-center px-3 py-1.5 rounded-lg bg-sky-600/20 hover:bg-sky-600 text-sky-300 hover:text-white border border-sky-500/30 text-xs font-semibold transition"
+                                                className="inline-flex items-center px-3 py-1.5 rounded-lg bg-sky-500/15 hover:bg-sky-600 text-sky-700 dark:text-sky-300 hover:text-white border border-sky-500/30 text-xs font-semibold transition"
                                             >
                                                 Solve
                                             </Link>
