@@ -114,6 +114,14 @@ export default function AppLayout({ children, fullHeight = false }: AppLayoutPro
                 </div>
             </header>
 
+            {user && user.role === 'student' && user.teacher_request_status === 'pending' && (
+                <div className="px-4 sm:px-6 pt-3 shrink-0 animate-fade-up">
+                    <div className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-4 py-2 text-xs text-amber-800 dark:text-amber-200">
+                        Your request for a <strong>Teacher</strong> account is pending administrator approval. You currently have full Student access.
+                    </div>
+                </div>
+            )}
+
             {(flash.success || flash.error) && (
                 <div className="px-4 sm:px-6 pt-3 shrink-0 animate-fade-up">
                     {flash.success && (

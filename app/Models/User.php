@@ -11,7 +11,17 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 
-#[Fillable(['name', 'email', 'password', 'role'])]
+#[Fillable([
+    'name',
+    'email',
+    'password',
+    'role',
+    'teacher_request_status',
+    'teacher_request_note',
+    'teacher_requested_at',
+    'teacher_reviewed_at',
+    'teacher_invite_token_id',
+])]
 #[Hidden(['password', 'remember_token'])]
 class User extends Authenticatable
 {
@@ -22,11 +32,17 @@ class User extends Authenticatable
     public const ROLE_TEACHER = 'teacher';
     public const ROLE_ADMIN = 'admin';
 
+    public const TEACHER_REQUEST_PENDING = 'pending';
+    public const TEACHER_REQUEST_APPROVED = 'approved';
+    public const TEACHER_REQUEST_REJECTED = 'rejected';
+
     protected function casts(): array
     {
         return [
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
+            'teacher_requested_at' => 'datetime',
+            'teacher_reviewed_at' => 'datetime',
         ];
     }
 
@@ -72,5 +88,16 @@ class User extends Authenticatable
     public function submissions(): HasMany
     {
         return $this->hasMany(Submission::class);
+    }
+
+    public function hasPendingTeacherRequest(): bool
+    {
+        return $this->role === self::ROLE_STUDENT
+            && $this->teacher_request_status === self::TEACHER_REQUEST_PENDING;
+    }
+
+    public function teacherInviteToken(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    {
+        return $this->belongsTo(TeacherInviteToken::class, 'teacher_invite_token_id');
     }
 }

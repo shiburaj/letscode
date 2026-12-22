@@ -41,6 +41,7 @@ class HandleInertiaRequests extends Middleware
                     'name' => $user->name,
                     'email' => $user->email,
                     'role' => $user->role,
+                    'teacher_request_status' => $user->teacher_request_status,
                 ] : null,
             ],
             'flash' => [

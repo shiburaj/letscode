@@ -4,7 +4,19 @@ import { Sparkles } from 'lucide-react';
 import BrandLogo from '@/Components/BrandLogo';
 import ThemeToggle from '@/Components/ThemeToggle';
 
-export default function Login() {
+interface DemoAccount {
+    label: string;
+    email: string;
+    password: string;
+    variant: 'sky' | 'emerald';
+}
+
+interface LoginProps {
+    showDemoAccounts?: boolean;
+    demoAccounts?: DemoAccount[];
+}
+
+export default function Login({ showDemoAccounts = false, demoAccounts = [] }: LoginProps) {
     const { data, setData, post, processing, errors } = useForm({
         email: '',
         password: '',
@@ -16,8 +28,8 @@ export default function Login() {
         post('/login');
     };
 
-    const fillDemo = (email: string) => {
-        setData({ email, password: 'password', remember: true });
+    const fillDemo = (email: string, password: string) => {
+        setData({ email, password, remember: true });
     };
 
     return (
@@ -78,27 +90,29 @@ export default function Login() {
                     </button>
                 </form>
 
-                <div className="mt-6 pt-5 border-t border-slate-200 dark:border-slate-800">
-                    <p className="text-[11px] uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-2">
-                        Demo Accounts (password: password)
-                    </p>
-                    <div className="grid grid-cols-2 gap-2">
-                        <button
-                            type="button"
-                            onClick={() => fillDemo('teacher@letscode.test')}
-                            className="rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 hover:border-sky-500 px-3 py-2 text-xs text-slate-700 dark:text-slate-300 hover:text-slate-950 dark:hover:text-white transition cursor-pointer"
-                        >
-                            Fill Teacher
-                        </button>
-                        <button
-                            type="button"
-                            onClick={() => fillDemo('student@letscode.test')}
-                            className="rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 hover:border-emerald-500 px-3 py-2 text-xs text-slate-700 dark:text-slate-300 hover:text-slate-950 dark:hover:text-white transition cursor-pointer"
-                        >
-                            Fill Student
-                        </button>
+                {showDemoAccounts && demoAccounts.length > 0 && (
+                    <div className="mt-6 pt-5 border-t border-slate-200 dark:border-slate-800">
+                        <p className="text-[11px] uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-2">
+                            Demo Accounts (password: password)
+                        </p>
+                        <div className="grid grid-cols-2 gap-2">
+                            {demoAccounts.map((account) => (
+                                <button
+                                    key={account.email}
+                                    type="button"
+                                    onClick={() => fillDemo(account.email, account.password)}
+                                    className={`rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 ${
+                                        account.variant === 'emerald'
+                                            ? 'hover:border-emerald-500'
+                                            : 'hover:border-sky-500'
+                                    } px-3 py-2 text-xs text-slate-700 dark:text-slate-300 hover:text-slate-950 dark:hover:text-white transition cursor-pointer`}
+                                >
+                                    {account.label}
+                                </button>
+                            ))}
+                        </div>
                     </div>
-                </div>
+                )}
 
                 <p className="mt-6 text-center text-xs text-slate-500 dark:text-slate-400">
                     Need an account?{' '}

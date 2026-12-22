@@ -3,6 +3,7 @@ export interface User {
     name: string;
     email: string;
     role: 'student' | 'teacher' | 'admin';
+    teacher_request_status?: 'pending' | 'approved' | 'rejected' | null;
 }
 
 export interface PageProps {

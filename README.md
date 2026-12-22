@@ -19,16 +19,6 @@ A LeetCode-style automated coding assessment platform where **teachers** can cre
   - **Submit:** Run code asynchronously against all sample and hidden test cases for automated scoring.
 - **Submission History:** Track past attempts, statuses (`Accepted`, `Wrong Answer`, `Time Limit Exceeded`, `Compilation Error`, `Runtime Error`), and scores.
 
----
-
-## Tech Stack
-
-- **Backend:** Laravel (PHP) + Laravel Queues (async grading jobs)
-- **Frontend:** React + TypeScript via Inertia.js + Tailwind CSS + Monaco Editor
-- **Database:** MySQL (via Laragon)
-- **Code Execution Engine:** Local Judge0 Server at `http://172.16.3.21:2358/`
-
----
 
 ## Architecture Overview
 
@@ -40,7 +30,7 @@ A LeetCode-style automated coding assessment platform where **teachers** can cre
         │
         │  (Dispatches GradeSubmissionJob)
         ▼
-[Laravel Queue Worker] ──► [Judge0 Server: http://172.16.3.21:2358/]
+[Laravel Queue Worker] ──► [Judge0 Server]
 ```
 
 1. Student submits code from the browser.

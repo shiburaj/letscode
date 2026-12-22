@@ -3,10 +3,15 @@ import { Head, Link, router, useForm, usePage } from '@inertiajs/react';
 import {
     Activity,
     BookOpen,
+    Check,
     CheckCircle2,
+    Clock,
     Code2,
+    Copy,
     Cpu,
     Globe,
+    KeyRound,
+    Link2,
     Lock,
     Plus,
     RefreshCw,
@@ -24,10 +29,32 @@ interface AdminUserItem {
     name: string;
     email: string;
     role: 'student' | 'teacher' | 'admin';
+    teacher_request_status: 'pending' | 'approved' | 'rejected' | null;
     tasks_count: number;
     teaching_classrooms_count: number;
     enrolled_classrooms_count: number;
     submissions_count: number;
+}
+
+interface TeacherRequestItem {
+    id: number;
+    name: string;
+    email: string;
+    note: string | null;
+    requested_at: string | null;
+}
+
+interface InviteTokenItem {
+    id: number;
+    token: string;
+    label: string | null;
+    creator_name: string | null;
+    max_uses: number | null;
+    uses_count: number;
+    expires_at: string | null;
+    is_active: boolean;
+    status: 'active' | 'revoked' | 'expired' | 'exhausted';
+    created_at: string | null;
 }
 
 interface AdminClassroomItem {
@@ -68,6 +95,8 @@ interface Props {
         students: number;
         teachers: number;
         admins: number;
+        pending_teacher_requests: number;
+        active_invite_tokens: number;
         classrooms: number;
         tasks: number;
         published_tasks: number;
@@ -80,22 +109,40 @@ interface Props {
         error: string | null;
     };
     users: AdminUserItem[];
+    teacher_requests: TeacherRequestItem[];
+    invite_tokens: InviteTokenItem[];
     classrooms: AdminClassroomItem[];
     tasks: AdminTaskItem[];
     languages: AdminLanguageItem[];
 }
 
-export default function AdminDashboard({ stats, judge0, users, classrooms, tasks, languages }: Props) {
+export default function AdminDashboard({
+    stats,
+    judge0,
+    users,
+    teacher_requests,
+    invite_tokens,
+    classrooms,
+    tasks,
+    languages,
+}: Props) {
     const { auth } = usePage<PageProps>().props;
-    const [tab, setTab] = useState<'overview' | 'users' | 'classes' | 'tasks' | 'languages'>('overview');
+    const [tab, setTab] = useState<'overview' | 'requests' | 'invites' | 'users' | 'classes' | 'tasks' | 'languages'>('overview');
     const [roleFilter, setRoleFilter] = useState<string>('');
     const [userSearch, setUserSearch] = useState('');
+    const [copiedKey, setCopiedKey] = useState<string | null>(null);
 
     const createUserForm = useForm({
         name: '',
         email: '',
         password: '',
         role: 'teacher',
+    });
+
+    const inviteForm = useForm({
+        label: '',
+        max_uses: '',
+        expires_at: '',
     });
 
     const handleCreateUser = (e: React.FormEvent) => {
@@ -125,6 +172,38 @@ export default function AdminDashboard({ stats, judge0, users, classrooms, tasks
 
     const handleToggleLanguage = (langId: number) => {
         router.post(`/admin/languages/${langId}/toggle`, {}, { preserveScroll: true });
+    };
+
+    const handleApproveRequest = (req: TeacherRequestItem) => {
+        router.post(`/admin/teacher-requests/${req.id}/approve`, {}, { preserveScroll: true });
+    };
+
+    const handleRejectRequest = (req: TeacherRequestItem) => {
+        if (!window.confirm(`Reject teacher request from "${req.name}"?`)) return;
+        router.post(`/admin/teacher-requests/${req.id}/reject`, {}, { preserveScroll: true });
+    };
+
+    const handleCreateInvite = (e: React.FormEvent) => {
+        e.preventDefault();
+        inviteForm.post('/admin/invite-tokens', {
+            preserveScroll: true,
+            onSuccess: () => inviteForm.reset(),
+        });
+    };
+
+    const handleToggleInvite = (id: number) => {
+        router.post(`/admin/invite-tokens/${id}/toggle`, {}, { preserveScroll: true });
+    };
+
+    const handleDeleteInvite = (item: InviteTokenItem) => {
+        if (!window.confirm(`Delete invite token "${item.token}"?`)) return;
+        router.delete(`/admin/invite-tokens/${item.id}`, { preserveScroll: true });
+    };
+
+    const copyText = (key: string, value: string) => {
+        navigator.clipboard?.writeText(value);
+        setCopiedKey(key);
+        window.setTimeout(() => setCopiedKey(null), 1800);
     };
 
     const filteredUsers = users.filter((u) => {
@@ -175,6 +254,8 @@ export default function AdminDashboard({ stats, judge0, users, classrooms, tasks
                     {(
                         [
                             ['overview', 'Overview'],
+                            ['requests', `Requests (${teacher_requests.length})`],
+                            ['invites', `Invite Tokens (${invite_tokens.length})`],
                             ['users', `Users (${users.length})`],
                             ['classes', `All Classes (${classrooms.length})`],
                             ['tasks', `All Tasks (${tasks.length})`],
@@ -185,13 +266,20 @@ export default function AdminDashboard({ stats, judge0, users, classrooms, tasks
                             key={key}
                             type="button"
                             onClick={() => setTab(key)}
-                            className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer ${
+                            className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer inline-flex items-center gap-1.5 ${
                                 tab === key
                                     ? 'bg-sky-600 text-white shadow-sm'
                                     : 'text-slate-600 dark:text-slate-400 hover:bg-slate-200/70 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white'
                             }`}
                         >
                             {label}
+                            {key === 'requests' && teacher_requests.length > 0 && (
+                                <span className={`px-1.5 py-0.2 rounded-full text-[10px] font-bold ${
+                                    tab === 'requests' ? 'bg-white text-sky-700' : 'bg-amber-500 text-white'
+                                }`}>
+                                    {teacher_requests.length}
+                                </span>
+                            )}
                         </button>
                     ))}
                 </div>
@@ -251,6 +339,25 @@ export default function AdminDashboard({ stats, judge0, users, classrooms, tasks
                             </div>
                         </div>
 
+                        {stats.pending_teacher_requests > 0 && (
+                            <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                                <div className="flex items-center gap-3 text-sm text-amber-800 dark:text-amber-200">
+                                    <Clock className="w-5 h-5 shrink-0 text-amber-600 dark:text-amber-400" />
+                                    <span>
+                                        <strong>{stats.pending_teacher_requests}</strong> pending teacher{' '}
+                                        {stats.pending_teacher_requests === 1 ? 'request awaits' : 'requests await'} review.
+                                    </span>
+                                </div>
+                                <button
+                                    type="button"
+                                    onClick={() => setTab('requests')}
+                                    className="rounded-lg bg-amber-600 hover:bg-amber-500 px-3.5 py-1.5 text-xs font-semibold text-white cursor-pointer"
+                                >
+                                    Review Requests →
+                                </button>
+                            </div>
+                        )}
+
                         <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/70 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                             <div className="flex items-center gap-3">
                                 <Cpu className="w-6 h-6 text-sky-500" />
@@ -279,6 +386,233 @@ export default function AdminDashboard({ stats, judge0, users, classrooms, tasks
                                 )}
                                 {judge0.online ? 'Online' : 'Offline'}
                             </span>
+                        </div>
+                    </div>
+                )}
+
+                {/* Teacher Requests Tab */}
+                {tab === 'requests' && (
+                    <div className="overflow-hidden rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/70">
+                        {teacher_requests.length === 0 ? (
+                            <div className="p-10 text-center text-sm text-slate-500 dark:text-slate-400">
+                                No pending teacher requests right now.
+                            </div>
+                        ) : (
+                            <table className="w-full text-left text-sm">
+                                <thead className="border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900 text-xs uppercase text-slate-500">
+                                    <tr>
+                                        <th className="px-4 py-3">Applicant</th>
+                                        <th className="px-4 py-3">Note</th>
+                                        <th className="px-4 py-3">Requested</th>
+                                        <th className="px-4 py-3 text-right">Decision</th>
+                                    </tr>
+                                </thead>
+                                <tbody className="divide-y divide-slate-200 dark:divide-slate-800/80">
+                                    {teacher_requests.map((req) => (
+                                        <tr key={req.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/40">
+                                            <td className="px-4 py-3">
+                                                <div className="font-semibold text-slate-900 dark:text-white">{req.name}</div>
+                                                <div className="text-xs text-slate-500">{req.email}</div>
+                                            </td>
+                                            <td className="px-4 py-3 text-xs text-slate-600 dark:text-slate-300 max-w-sm">
+                                                {req.note || <span className="text-slate-400 italic">No note provided</span>}
+                                            </td>
+                                            <td className="px-4 py-3 text-xs text-slate-500 whitespace-nowrap">
+                                                {req.requested_at ? new Date(req.requested_at).toLocaleString() : '—'}
+                                            </td>
+                                            <td className="px-4 py-3 text-right whitespace-nowrap">
+                                                <div className="inline-flex items-center gap-2">
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => handleApproveRequest(req)}
+                                                        className="rounded-lg bg-emerald-600 hover:bg-emerald-500 px-3 py-1.5 text-xs font-semibold text-white cursor-pointer"
+                                                    >
+                                                        Approve
+                                                    </button>
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => handleRejectRequest(req)}
+                                                        className="rounded-lg border border-rose-500/40 text-rose-600 dark:text-rose-400 hover:bg-rose-500/10 px-3 py-1.5 text-xs font-semibold cursor-pointer"
+                                                    >
+                                                        Reject
+                                                    </button>
+                                                </div>
+                                            </td>
+                                        </tr>
+                                    ))}
+                                </tbody>
+                            </table>
+                        )}
+                    </div>
+                )}
+
+                {/* Invite Tokens Tab */}
+                {tab === 'invites' && (
+                    <div className="space-y-6">
+                        <form
+                            onSubmit={handleCreateInvite}
+                            className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/70 p-5 space-y-4"
+                        >
+                            <div className="flex items-center gap-2">
+                                <KeyRound className="w-4 h-4 text-amber-500" />
+                                <h2 className="text-sm font-semibold text-slate-900 dark:text-white">
+                                    Create Multi-Use Teacher Invite Token
+                                </h2>
+                            </div>
+                            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                                <div>
+                                    <label className="block text-[11px] text-slate-500 mb-1">Label (optional)</label>
+                                    <input
+                                        type="text"
+                                        placeholder="e.g., CS Faculty 2026"
+                                        value={inviteForm.data.label}
+                                        onChange={(e) => inviteForm.setData('label', e.target.value)}
+                                        className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs text-slate-900 dark:text-white"
+                                    />
+                                </div>
+                                <div>
+                                    <label className="block text-[11px] text-slate-500 mb-1">
+                                        Max Uses (blank = unlimited)
+                                    </label>
+                                    <input
+                                        type="number"
+                                        min="1"
+                                        placeholder="Unlimited"
+                                        value={inviteForm.data.max_uses}
+                                        onChange={(e) => inviteForm.setData('max_uses', e.target.value)}
+                                        className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs text-slate-900 dark:text-white"
+                                    />
+                                    {inviteForm.errors.max_uses && (
+                                        <p className="mt-1 text-[11px] text-rose-500">{inviteForm.errors.max_uses}</p>
+                                    )}
+                                </div>
+                                <div>
+                                    <label className="block text-[11px] text-slate-500 mb-1">
+                                        Expires At (optional)
+                                    </label>
+                                    <input
+                                        type="datetime-local"
+                                        value={inviteForm.data.expires_at}
+                                        onChange={(e) => inviteForm.setData('expires_at', e.target.value)}
+                                        className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs text-slate-900 dark:text-white"
+                                    />
+                                    {inviteForm.errors.expires_at && (
+                                        <p className="mt-1 text-[11px] text-rose-500">{inviteForm.errors.expires_at}</p>
+                                    )}
+                                </div>
+                                <div className="flex items-end">
+                                    <button
+                                        type="submit"
+                                        disabled={inviteForm.processing}
+                                        className="w-full inline-flex items-center justify-center gap-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 disabled:opacity-50 px-4 py-2 text-xs font-semibold text-white cursor-pointer"
+                                    >
+                                        <Plus className="w-3.5 h-3.5" /> Generate Token
+                                    </button>
+                                </div>
+                            </div>
+                        </form>
+
+                        <div className="overflow-hidden rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/70">
+                            {invite_tokens.length === 0 ? (
+                                <div className="p-10 text-center text-sm text-slate-500 dark:text-slate-400">
+                                    No teacher invite tokens yet. Generate one above to share with faculty.
+                                </div>
+                            ) : (
+                                <table className="w-full text-left text-sm">
+                                    <thead className="border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900 text-xs uppercase text-slate-500">
+                                        <tr>
+                                            <th className="px-4 py-3">Token &amp; Label</th>
+                                            <th className="px-4 py-3">Usage</th>
+                                            <th className="px-4 py-3">Status</th>
+                                            <th className="px-4 py-3">Expires</th>
+                                            <th className="px-4 py-3 text-right">Actions</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody className="divide-y divide-slate-200 dark:divide-slate-800/80">
+                                        {invite_tokens.map((item) => {
+                                            const shareUrl = `${window.location.origin}/register?invite=${encodeURIComponent(item.token)}`;
+                                            return (
+                                                <tr key={item.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/40">
+                                                    <td className="px-4 py-3">
+                                                        <div className="flex items-center gap-2">
+                                                            <span className="font-mono text-xs font-semibold text-sky-700 dark:text-sky-300">
+                                                                {item.token}
+                                                            </span>
+                                                            <button
+                                                                type="button"
+                                                                onClick={() => copyText(`tok-${item.id}`, item.token)}
+                                                                className="p-1 rounded hover:bg-slate-200 dark:hover:bg-slate-800 text-slate-400 hover:text-slate-700 dark:hover:text-white cursor-pointer"
+                                                                title="Copy token"
+                                                            >
+                                                                {copiedKey === `tok-${item.id}` ? (
+                                                                    <Check className="w-3.5 h-3.5 text-emerald-500" />
+                                                                ) : (
+                                                                    <Copy className="w-3.5 h-3.5" />
+                                                                )}
+                                                            </button>
+                                                            <button
+                                                                type="button"
+                                                                onClick={() => copyText(`url-${item.id}`, shareUrl)}
+                                                                className="p-1 rounded hover:bg-slate-200 dark:hover:bg-slate-800 text-slate-400 hover:text-slate-700 dark:hover:text-white cursor-pointer"
+                                                                title="Copy shareable registration link"
+                                                            >
+                                                                {copiedKey === `url-${item.id}` ? (
+                                                                    <Check className="w-3.5 h-3.5 text-emerald-500" />
+                                                                ) : (
+                                                                    <Link2 className="w-3.5 h-3.5" />
+                                                                )}
+                                                            </button>
+                                                        </div>
+                                                        {item.label && (
+                                                            <div className="text-xs text-slate-500 mt-0.5">{item.label}</div>
+                                                        )}
+                                                    </td>
+                                                    <td className="px-4 py-3 font-mono text-xs text-slate-700 dark:text-slate-300">
+                                                        {item.uses_count} / {item.max_uses ?? '∞'}
+                                                    </td>
+                                                    <td className="px-4 py-3">
+                                                        <span
+                                                            className={`inline-flex px-2 py-0.5 rounded-full text-[11px] font-semibold capitalize border ${
+                                                                item.status === 'active'
+                                                                    ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30'
+                                                                    : item.status === 'revoked'
+                                                                    ? 'bg-rose-500/15 text-rose-700 dark:text-rose-300 border-rose-500/30'
+                                                                    : 'bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/30'
+                                                            }`}
+                                                        >
+                                                            {item.status}
+                                                        </span>
+                                                    </td>
+                                                    <td className="px-4 py-3 text-xs text-slate-500">
+                                                        {item.expires_at
+                                                            ? new Date(item.expires_at).toLocaleString()
+                                                            : 'Never'}
+                                                    </td>
+                                                    <td className="px-4 py-3 text-right whitespace-nowrap">
+                                                        <div className="inline-flex items-center gap-2">
+                                                            <button
+                                                                type="button"
+                                                                onClick={() => handleToggleInvite(item.id)}
+                                                                className="rounded-lg border border-slate-300 dark:border-slate-700 px-2.5 py-1 text-xs font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                                                            >
+                                                                {item.is_active ? 'Revoke' : 'Reactivate'}
+                                                            </button>
+                                                            <button
+                                                                type="button"
+                                                                onClick={() => handleDeleteInvite(item)}
+                                                                className="p-1.5 rounded text-slate-400 hover:text-rose-500 cursor-pointer"
+                                                                title="Delete token"
+                                                            >
+                                                                <Trash2 className="w-4 h-4" />
+                                                            </button>
+                                                        </div>
+                                                    </td>
+                                                </tr>
+                                            );
+                                        })}
+                                    </tbody>
+                                </table>
+                            )}
                         </div>
                     </div>
                 )}
@@ -369,7 +703,14 @@ export default function AdminDashboard({ stats, judge0, users, classrooms, tasks
                                     {filteredUsers.map((u) => (
                                         <tr key={u.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/40">
                                             <td className="px-4 py-3">
-                                                <div className="font-semibold text-slate-900 dark:text-slate-100">{u.name}</div>
+                                                <div className="flex items-center gap-2">
+                                                    <span className="font-semibold text-slate-900 dark:text-slate-100">{u.name}</span>
+                                                    {u.role === 'student' && u.teacher_request_status === 'pending' && (
+                                                        <span className="px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-700 dark:text-amber-300 text-[10px] font-semibold">
+                                                            Pending Teacher
+                                                        </span>
+                                                    )}
+                                                </div>
                                                 <div className="text-xs text-slate-500">{u.email}</div>
                                             </td>
                                             <td className="px-4 py-3">

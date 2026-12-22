@@ -103,6 +103,15 @@ Route::middleware('auth')->group(function () {
         Route::post('/users', [AdminController::class, 'storeUser'])->name('users.store');
         Route::put('/users/{user}', [AdminController::class, 'updateUser'])->name('users.update');
         Route::delete('/users/{user}', [AdminController::class, 'destroyUser'])->name('users.destroy');
+        Route::post('/teacher-requests/{user}/approve', [AdminController::class, 'approveTeacherRequest'])
+            ->name('teacher-requests.approve');
+        Route::post('/teacher-requests/{user}/reject', [AdminController::class, 'rejectTeacherRequest'])
+            ->name('teacher-requests.reject');
+        Route::post('/invite-tokens', [AdminController::class, 'storeInviteToken'])->name('invite-tokens.store');
+        Route::post('/invite-tokens/{token}/toggle', [AdminController::class, 'toggleInviteToken'])
+            ->name('invite-tokens.toggle');
+        Route::delete('/invite-tokens/{token}', [AdminController::class, 'destroyInviteToken'])
+            ->name('invite-tokens.destroy');
         Route::post('/languages/sync', [AdminController::class, 'syncLanguages'])->name('languages.sync');
         Route::post('/languages/{language}/toggle', [AdminController::class, 'toggleLanguage'])->name('languages.toggle');
     });

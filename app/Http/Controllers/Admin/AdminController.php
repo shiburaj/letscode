@@ -7,6 +7,7 @@ use App\Models\Classroom;
 use App\Models\JudgeLanguage;
 use App\Models\Submission;
 use App\Models\Task;
+use App\Models\TeacherInviteToken;
 use App\Models\User;
 use App\Services\Judge0Service;
 use Illuminate\Http\RedirectResponse;
@@ -37,6 +38,10 @@ class AdminController extends Controller
             'students' => User::where('role', User::ROLE_STUDENT)->count(),
             'teachers' => User::where('role', User::ROLE_TEACHER)->count(),
             'admins' => User::where('role', User::ROLE_ADMIN)->count(),
+            'pending_teacher_requests' => User::where('role', User::ROLE_STUDENT)
+                ->where('teacher_request_status', User::TEACHER_REQUEST_PENDING)
+                ->count(),
+            'active_invite_tokens' => TeacherInviteToken::where('is_active', true)->count(),
             'classrooms' => Classroom::count(),
             'tasks' => Task::count(),
             'published_tasks' => Task::where('is_published', true)->count(),
@@ -53,11 +58,42 @@ class AdminController extends Controller
                 'name' => $u->name,
                 'email' => $u->email,
                 'role' => $u->role,
+                'teacher_request_status' => $u->teacher_request_status,
                 'tasks_count' => $u->tasks_count,
                 'teaching_classrooms_count' => $u->teaching_classrooms_count,
                 'enrolled_classrooms_count' => $u->enrolled_classrooms_count,
                 'submissions_count' => $u->submissions_count,
                 'created_at' => $u->created_at?->toIso8601String(),
+            ]);
+
+        $teacherRequests = User::query()
+            ->where('role', User::ROLE_STUDENT)
+            ->where('teacher_request_status', User::TEACHER_REQUEST_PENDING)
+            ->orderBy('teacher_requested_at')
+            ->get()
+            ->map(fn (User $u) => [
+                'id' => $u->id,
+                'name' => $u->name,
+                'email' => $u->email,
+                'note' => $u->teacher_request_note,
+                'requested_at' => $u->teacher_requested_at?->toIso8601String(),
+            ]);
+
+        $inviteTokens = TeacherInviteToken::query()
+            ->with('creator:id,name')
+            ->latest('id')
+            ->get()
+            ->map(fn (TeacherInviteToken $token) => [
+                'id' => $token->id,
+                'token' => $token->token,
+                'label' => $token->label,
+                'creator_name' => $token->creator?->name,
+                'max_uses' => $token->max_uses,
+                'uses_count' => $token->uses_count,
+                'expires_at' => $token->expires_at?->toIso8601String(),
+                'is_active' => $token->is_active,
+                'status' => $token->statusLabel(),
+                'created_at' => $token->created_at?->toIso8601String(),
             ]);
 
         $classrooms = Classroom::query()
@@ -103,6 +139,8 @@ class AdminController extends Controller
             'stats' => $stats,
             'judge0' => $judge0Status,
             'users' => $users,
+            'teacher_requests' => $teacherRequests,
+            'invite_tokens' => $inviteTokens,
             'classrooms' => $classrooms,
             'tasks' => $tasks,
             'languages' => $languages,
@@ -146,9 +184,84 @@ class AdminController extends Controller
             $payload['password'] = $validated['password'];
         }
 
+        if ($validated['role'] === User::ROLE_TEACHER && $user->teacher_request_status === User::TEACHER_REQUEST_PENDING) {
+            $payload['teacher_request_status'] = User::TEACHER_REQUEST_APPROVED;
+            $payload['teacher_reviewed_at'] = now();
+        }
+
         $user->update($payload);
 
         return back()->with('success', "Updated {$user->name}.");
+    }
+
+    public function approveTeacherRequest(User $user): RedirectResponse
+    {
+        if ($user->role === User::ROLE_ADMIN) {
+            return back()->with('error', 'Admin accounts do not require approval.');
+        }
+
+        $user->update([
+            'role' => User::ROLE_TEACHER,
+            'teacher_request_status' => User::TEACHER_REQUEST_APPROVED,
+            'teacher_reviewed_at' => now(),
+        ]);
+
+        return back()->with('success', "Approved {$user->name} as a Teacher.");
+    }
+
+    public function rejectTeacherRequest(User $user): RedirectResponse
+    {
+        if ($user->role !== User::ROLE_STUDENT) {
+            return back()->with('error', 'Only pending student requests can be rejected.');
+        }
+
+        $user->update([
+            'teacher_request_status' => User::TEACHER_REQUEST_REJECTED,
+            'teacher_reviewed_at' => now(),
+        ]);
+
+        return back()->with('success', "Rejected teacher request from {$user->name}.");
+    }
+
+    public function storeInviteToken(Request $request): RedirectResponse
+    {
+        $validated = $request->validate([
+            'label' => ['nullable', 'string', 'max:255'],
+            'max_uses' => ['nullable', 'integer', 'min:1', 'max:100000'],
+            'expires_at' => ['nullable', 'date', 'after:now'],
+        ]);
+
+        $token = TeacherInviteToken::create([
+            'token' => TeacherInviteToken::generateUniqueToken(),
+            'label' => trim((string) ($validated['label'] ?? '')) ?: null,
+            'created_by' => $request->user()->id,
+            'max_uses' => ! empty($validated['max_uses']) ? (int) $validated['max_uses'] : null,
+            'uses_count' => 0,
+            'expires_at' => $validated['expires_at'] ?? null,
+            'is_active' => true,
+        ]);
+
+        return back()->with('success', "Created teacher invite token: {$token->token}");
+    }
+
+    public function toggleInviteToken(TeacherInviteToken $token): RedirectResponse
+    {
+        $token->update(['is_active' => ! $token->is_active]);
+
+        return back()->with(
+            'success',
+            $token->is_active
+                ? "Reactivated invite token {$token->token}."
+                : "Revoked invite token {$token->token}."
+        );
+    }
+
+    public function destroyInviteToken(TeacherInviteToken $token): RedirectResponse
+    {
+        $code = $token->token;
+        $token->delete();
+
+        return back()->with('success', "Deleted invite token {$code}.");
     }
 
     public function destroyUser(Request $request, User $user): RedirectResponse
