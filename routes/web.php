@@ -90,6 +90,13 @@ Route::middleware('auth')->group(function () {
             ->name('tasks.test-cases.destroy');
         Route::post('/tasks/{task:slug}/test-cases/import', [TeacherTaskController::class, 'importTestCases'])
             ->name('tasks.test-cases.import');
+        Route::post('/tasks/{task:slug}/test-cases/import-zip', [TeacherTaskController::class, 'importTestCasesZip'])
+            ->name('tasks.test-cases.import-zip');
+        Route::post('/tasks/{task:slug}/test-cases/import-structured', [TeacherTaskController::class, 'importTestCasesStructured'])
+            ->name('tasks.test-cases.import-structured');
+        Route::post('/tasks/{task:slug}/test-cases/generate', [TeacherTaskController::class, 'generateTestCases'])
+            ->middleware('throttle:submissions')
+            ->name('tasks.test-cases.generate');
 
         Route::get('/tasks/{task:slug}/submissions', [TeacherTaskController::class, 'submissions'])
             ->name('tasks.submissions');

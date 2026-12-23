@@ -8,19 +8,15 @@ import {
     BarChart3,
     Check,
     Copy,
-    Eye,
-    EyeOff,
     Globe,
     Lock,
     PlayCircle,
-    Plus,
     RefreshCw,
     Save,
-    Trash2,
-    Upload,
 } from 'lucide-react';
 import AppLayout from '@/Components/AppLayout';
-import { DifficultyBadge } from '@/Components/StatusBadge';
+import TeacherHelpGuide from '@/Components/TeacherHelpGuide';
+import TestCaseManager from '@/Components/TestCaseManager';
 import { useTheme } from '@/hooks/useTheme';
 import { JudgeLanguage, TeacherTestCase } from '@/types';
 
@@ -93,18 +89,6 @@ export default function TeacherTaskForm({ task, available_languages, classrooms,
         initialSelectedLangs[0]?.id ?? available_languages[0]?.id ?? 0
     );
 
-    const tcForm = useForm({
-        stdin: '',
-        expected_output: '',
-        is_sample: false,
-        points: 25,
-    });
-
-    const [importFiles, setImportFiles] = useState<FileList | null>(null);
-    const [importPoints, setImportPoints] = useState(10);
-    const [importSample, setImportSample] = useState(false);
-    const [importing, setImporting] = useState(false);
-
     const toggleLanguage = (lang: JudgeLanguage) => {
         const exists = data.languages.some((l) => l.id === lang.id);
         if (exists) {
@@ -145,53 +129,6 @@ export default function TeacherTaskForm({ task, available_languages, classrooms,
         navigator.clipboard?.writeText(code);
         setCopiedCode(true);
         window.setTimeout(() => setCopiedCode(false), 1800);
-    };
-
-    const handleAddTestCase = (e: React.FormEvent) => {
-        e.preventDefault();
-        if (!task) return;
-        tcForm.post(`/teacher/tasks/${task.slug}/test-cases`, {
-            preserveScroll: true,
-            onSuccess: () => tcForm.reset('stdin', 'expected_output'),
-        });
-    };
-
-    const handleToggleSample = (tc: TeacherTestCase) => {
-        if (!task) return;
-        router.put(
-            `/teacher/tasks/${task.slug}/test-cases/${tc.id}`,
-            {
-                stdin: tc.stdin,
-                expected_output: tc.expected_output,
-                is_sample: !tc.is_sample,
-                points: tc.points,
-            },
-            { preserveScroll: true }
-        );
-    };
-
-    const handleDeleteTestCase = (tc: TeacherTestCase) => {
-        if (!task || !window.confirm('Remove this test case?')) return;
-        router.delete(`/teacher/tasks/${task.slug}/test-cases/${tc.id}`, {
-            preserveScroll: true,
-        });
-    };
-
-    const handleBulkImport = (e: React.FormEvent) => {
-        e.preventDefault();
-        if (!task || !importFiles || importFiles.length === 0) return;
-
-        setImporting(true);
-        const formData = new FormData();
-        Array.from(importFiles).forEach((file) => formData.append('files[]', file));
-        formData.append('points', String(importPoints));
-        formData.append('is_sample', importSample ? '1' : '0');
-
-        router.post(`/teacher/tasks/${task.slug}/test-cases/import`, formData, {
-            preserveScroll: true,
-            forceFormData: true,
-            onFinish: () => setImporting(false),
-        });
     };
 
     const activeStarterEntry = data.languages.find((l) => l.id === activeStarterLangId);
@@ -238,6 +175,9 @@ export default function TeacherTaskForm({ task, available_languages, classrooms,
                         </div>
                     )}
                 </div>
+
+                {/* First-Time Teacher Help Guide */}
+                <TeacherHelpGuide defaultOpen={!isEditing || (task?.test_cases.length ?? 0) === 0} />
 
                 {/* Task Details Form */}
                 <form onSubmit={handleSubmitTask} className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/70 p-6 space-y-6 shadow-xs">
@@ -527,206 +467,13 @@ export default function TeacherTaskForm({ task, available_languages, classrooms,
 
                 {/* Test Case Manager */}
                 {isEditing && task && (
-                    <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/70 p-6 space-y-6 shadow-xs">
-                        <div className="flex flex-wrap items-center justify-between gap-4">
-                            <div>
-                                <h2 className="text-lg font-bold text-slate-900 dark:text-white">
-                                    Test Cases ({task.test_cases.length})
-                                </h2>
-                                <p className="text-xs text-slate-500 dark:text-slate-400">
-                                    Sample cases are visible to students for testing. Hidden cases are used only for grading.
-                                </p>
-                            </div>
-                            <div className="text-xs font-mono text-slate-700 dark:text-slate-300">
-                                Total Points: {task.test_cases.reduce((acc, tc) => acc + tc.points, 0)}
-                            </div>
-                        </div>
-
-                        {task.test_cases.length > 0 && (
-                            <div className="space-y-3">
-                                {task.test_cases.map((tc, index) => (
-                                    <div
-                                        key={tc.id}
-                                        className="rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 p-4 space-y-3"
-                                    >
-                                        <div className="flex flex-wrap items-center justify-between gap-2">
-                                            <div className="flex items-center gap-2.5">
-                                                <span className="text-xs font-semibold text-slate-800 dark:text-slate-200">
-                                                    Case #{index + 1}
-                                                </span>
-                                                <button
-                                                    type="button"
-                                                    onClick={() => handleToggleSample(tc)}
-                                                    className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium border cursor-pointer ${
-                                                        tc.is_sample
-                                                            ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30'
-                                                            : 'bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-300 dark:border-slate-700'
-                                                    }`}
-                                                >
-                                                    {tc.is_sample ? (
-                                                        <>
-                                                            <Eye className="w-3 h-3" /> Sample (Visible)
-                                                        </>
-                                                    ) : (
-                                                        <>
-                                                            <EyeOff className="w-3 h-3" /> Hidden
-                                                        </>
-                                                    )}
-                                                </button>
-                                                <span className="text-xs font-mono text-amber-600 dark:text-amber-300">
-                                                    {tc.points} pts
-                                                </span>
-                                            </div>
-
-                                            <button
-                                                type="button"
-                                                onClick={() => handleDeleteTestCase(tc)}
-                                                className="p-1 rounded text-slate-400 hover:text-rose-500 dark:hover:text-rose-400 hover:bg-slate-200 dark:hover:bg-slate-900 transition cursor-pointer"
-                                                title="Delete test case"
-                                            >
-                                                <Trash2 className="w-4 h-4" />
-                                            </button>
-                                        </div>
-
-                                        <div className="grid grid-cols-1 md:grid-cols-2 gap-3 font-mono text-xs">
-                                            <div>
-                                                <div className="text-[10px] uppercase text-slate-500 mb-1">Stdin</div>
-                                                <pre className="rounded bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-2.5 text-slate-800 dark:text-slate-200 whitespace-pre-wrap max-h-32 overflow-y-auto">
-                                                    {tc.stdin || '(empty)'}
-                                                </pre>
-                                            </div>
-                                            <div>
-                                                <div className="text-[10px] uppercase text-slate-500 mb-1">
-                                                    Expected Output
-                                                </div>
-                                                <pre className="rounded bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-2.5 text-emerald-700 dark:text-emerald-300 whitespace-pre-wrap max-h-32 overflow-y-auto">
-                                                    {tc.expected_output}
-                                                </pre>
-                                            </div>
-                                        </div>
-                                    </div>
-                                ))}
-                            </div>
-                        )}
-
-                        {/* Add Single Test Case */}
-                        <form
-                            onSubmit={handleAddTestCase}
-                            className="rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/70 p-4 space-y-4"
-                        >
-                            <h3 className="text-sm font-semibold text-slate-900 dark:text-white">Add Test Case</h3>
-                            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                                <div>
-                                    <label className="block text-xs text-slate-600 dark:text-slate-400 mb-1">Stdin</label>
-                                    <textarea
-                                        rows={3}
-                                        value={tcForm.data.stdin}
-                                        onChange={(e) => tcForm.setData('stdin', e.target.value)}
-                                        className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 p-2.5 font-mono text-xs text-slate-900 dark:text-white focus:border-sky-500 focus:outline-none"
-                                        placeholder="Input lines..."
-                                    />
-                                </div>
-                                <div>
-                                    <label className="block text-xs text-slate-600 dark:text-slate-400 mb-1">Expected Output</label>
-                                    <textarea
-                                        rows={3}
-                                        value={tcForm.data.expected_output}
-                                        onChange={(e) => tcForm.setData('expected_output', e.target.value)}
-                                        className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 p-2.5 font-mono text-xs text-slate-900 dark:text-white focus:border-sky-500 focus:outline-none"
-                                        placeholder="Expected stdout..."
-                                        required
-                                    />
-                                    {tcForm.errors.expected_output && (
-                                        <p className="mt-1 text-xs text-rose-500 dark:text-rose-400">{tcForm.errors.expected_output}</p>
-                                    )}
-                                </div>
-                            </div>
-
-                            <div className="flex flex-wrap items-center justify-between gap-4">
-                                <div className="flex items-center gap-4">
-                                    <label className="inline-flex items-center gap-2 text-xs text-slate-700 dark:text-slate-300 cursor-pointer">
-                                        <input
-                                            type="checkbox"
-                                            checked={tcForm.data.is_sample}
-                                            onChange={(e) => tcForm.setData('is_sample', e.target.checked)}
-                                            className="rounded border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-sky-500"
-                                        />
-                                        Sample (visible to students)
-                                    </label>
-
-                                    <div className="flex items-center gap-2 text-xs">
-                                        <span className="text-slate-600 dark:text-slate-400">Points:</span>
-                                        <input
-                                            type="number"
-                                            min="0"
-                                            max="1000"
-                                            value={tcForm.data.points}
-                                            onChange={(e) => tcForm.setData('points', Number(e.target.value))}
-                                            className="w-20 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-2 py-1 text-xs text-slate-900 dark:text-white"
-                                        />
-                                    </div>
-                                </div>
-
-                                <button
-                                    type="submit"
-                                    disabled={tcForm.processing}
-                                    className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 px-4 py-2 text-xs font-semibold text-white transition cursor-pointer"
-                                >
-                                    <Plus className="w-3.5 h-3.5" />
-                                    Add Test Case
-                                </button>
-                            </div>
-                        </form>
-
-                        {/* Bulk .in / .out Upload */}
-                        <form
-                            onSubmit={handleBulkImport}
-                            className="rounded-lg border border-dashed border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950/40 p-4 flex flex-wrap items-center justify-between gap-4"
-                        >
-                            <div>
-                                <h3 className="text-xs font-semibold text-slate-800 dark:text-slate-200">
-                                    Bulk Import (.in / .out pairs)
-                                </h3>
-                                <p className="text-[11px] text-slate-500">
-                                    Select matching pairs like <code>01.in</code> + <code>01.out</code> (or <code>.ans</code>).
-                                </p>
-                            </div>
-
-                            <div className="flex flex-wrap items-center gap-3">
-                                <input
-                                    type="file"
-                                    multiple
-                                    accept=".in,.out,.ans,.txt"
-                                    onChange={(e) => setImportFiles(e.target.files)}
-                                    className="text-xs text-slate-600 dark:text-slate-300 file:mr-3 file:rounded file:border-0 file:bg-slate-200 dark:file:bg-slate-800 file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-slate-700 dark:file:text-slate-200 hover:file:bg-slate-300 dark:hover:file:bg-slate-700"
-                                />
-                                <input
-                                    type="number"
-                                    min="0"
-                                    value={importPoints}
-                                    onChange={(e) => setImportPoints(Number(e.target.value))}
-                                    className="w-16 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-2 py-1 text-xs text-slate-900 dark:text-white"
-                                    title="Points per case"
-                                />
-                                <label className="inline-flex items-center gap-1.5 text-xs text-slate-700 dark:text-slate-300">
-                                    <input
-                                        type="checkbox"
-                                        checked={importSample}
-                                        onChange={(e) => setImportSample(e.target.checked)}
-                                    />
-                                    Sample
-                                </label>
-                                <button
-                                    type="submit"
-                                    disabled={importing || !importFiles?.length}
-                                    className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 disabled:opacity-50 px-3 py-1.5 text-xs font-semibold text-slate-800 dark:text-white transition cursor-pointer"
-                                >
-                                    <Upload className="w-3.5 h-3.5" />
-                                    {importing ? 'Importing...' : 'Import'}
-                                </button>
-                            </div>
-                        </form>
-                    </div>
+                    <TestCaseManager
+                        taskSlug={task.slug}
+                        testCases={task.test_cases}
+                        availableLanguages={available_languages}
+                        taskLanguages={task.languages}
+                        isDark={isDark}
+                    />
                 )}
             </div>
         </AppLayout>

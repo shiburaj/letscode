@@ -3,6 +3,7 @@ import { Head, Link, router } from '@inertiajs/react';
 import { BarChart3, BookOpen, Check, Copy, Edit3, Eye, EyeOff, Globe, Lock, Plus, PlayCircle, Trash2 } from 'lucide-react';
 import AppLayout from '@/Components/AppLayout';
 import { DifficultyBadge } from '@/Components/StatusBadge';
+import TeacherHelpGuide from '@/Components/TeacherHelpGuide';
 
 interface TeacherTaskItem {
     id: number;
@@ -65,6 +66,10 @@ export default function TeacherTasksIndex({ tasks }: { tasks: TeacherTaskItem[] 
                             Create Task
                         </Link>
                     </div>
+                </div>
+
+                <div className="mb-6">
+                    <TeacherHelpGuide defaultOpen={tasks.length === 0} />
                 </div>
 
                 {tasks.length === 0 ? (

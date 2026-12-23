@@ -8,7 +8,9 @@ use App\Models\JudgeLanguage;
 use App\Models\Submission;
 use App\Models\Task;
 use App\Models\TestCase;
+use App\Services\Judge0Service;
 use App\Support\SubmissionFormatter;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -17,6 +19,7 @@ use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
 use Symfony\Component\HttpFoundation\StreamedResponse;
+use ZipArchive;
 
 class TaskController extends Controller
 {
@@ -315,6 +318,462 @@ class TaskController extends Controller
         }
 
         return back()->with('success', "Imported {$imported} test case(s).");
+    }
+
+    public function importTestCasesZip(Request $request, Task $task): RedirectResponse
+    {
+        Gate::authorize('update', $task);
+
+        $request->validate([
+            'archive' => ['required', 'file', 'mimes:zip', 'max:10240'],
+            'points' => ['required', 'integer', 'min:0', 'max:1000'],
+            'is_sample' => ['boolean'],
+            'auto_detect_sample' => ['boolean'],
+        ]);
+
+        if (! class_exists(ZipArchive::class)) {
+            return back()->with('error', 'PHP ZipArchive extension is not enabled on the server.');
+        }
+
+        $zip = new ZipArchive();
+        $openResult = $zip->open($request->file('archive')->getRealPath());
+        if ($openResult !== true) {
+            return back()->with('error', 'Could not open the uploaded ZIP archive.');
+        }
+
+        $maxEntries = 400;
+        $maxEntryBytes = 1024 * 1024; // 1 MB per file
+        $maxTotalBytes = 10 * 1024 * 1024; // 10 MB total uncompressed
+        $totalBytes = 0;
+        $pairs = [];
+
+        try {
+            $count = min($zip->numFiles, $maxEntries);
+            for ($i = 0; $i < $count; $i++) {
+                $stat = $zip->statIndex($i);
+                if (! $stat) {
+                    continue;
+                }
+
+                $entryName = str_replace('\\', '/', $stat['name']);
+
+                // Skip directories, macOS metadata, hidden files, and unsafe traversal paths
+                if (
+                    str_ends_with($entryName, '/')
+                    || str_contains($entryName, '__MACOSX/')
+                    || str_contains($entryName, '../')
+                ) {
+                    continue;
+                }
+
+                $baseName = basename($entryName);
+                if (str_starts_with($baseName, '.')) {
+                    continue;
+                }
+
+                $ext = strtolower(pathinfo($baseName, PATHINFO_EXTENSION));
+                if (! in_array($ext, ['in', 'out', 'ans'], true)) {
+                    continue;
+                }
+
+                if ($stat['size'] > $maxEntryBytes) {
+                    continue;
+                }
+
+                $totalBytes += $stat['size'];
+                if ($totalBytes > $maxTotalBytes) {
+                    break;
+                }
+
+                $content = $zip->getFromIndex($i);
+                if ($content === false) {
+                    continue;
+                }
+
+                $dir = trim(dirname($entryName), './');
+                $stem = pathinfo($baseName, PATHINFO_FILENAME);
+                $pairKey = ($dir !== '' ? $dir.'/' : '').$stem;
+
+                if (! isset($pairs[$pairKey])) {
+                    $pairs[$pairKey] = [
+                        'path' => $entryName,
+                        'stem' => $stem,
+                        'dir' => $dir,
+                        'in' => null,
+                        'out' => null,
+                    ];
+                }
+
+                if ($ext === 'in') {
+                    $pairs[$pairKey]['in'] = $content;
+                } elseif ($ext === 'out' || $ext === 'ans') {
+                    // Prefer .out if both .out and .ans exist
+                    if ($pairs[$pairKey]['out'] === null || $ext === 'out') {
+                        $pairs[$pairKey]['out'] = $content;
+                    }
+                }
+            }
+        } finally {
+            $zip->close();
+        }
+
+        uksort($pairs, 'strnatcasecmp');
+
+        $defaultSample = $request->boolean('is_sample');
+        $autoDetect = $request->boolean('auto_detect_sample', true);
+        $points = $request->integer('points', 10);
+        $nextOrder = ((int) $task->testCases()->max('sort_order')) + 1;
+        $imported = 0;
+
+        foreach ($pairs as $pair) {
+            if ($pair['out'] === null) {
+                continue;
+            }
+
+            $isSample = $defaultSample;
+            if ($autoDetect) {
+                $lowerDir = strtolower($pair['dir']);
+                $lowerStem = strtolower($pair['stem']);
+                if (
+                    str_contains($lowerDir, 'sample')
+                    || str_starts_with($lowerStem, 'sample')
+                ) {
+                    $isSample = true;
+                } elseif (str_contains($lowerDir, 'hidden') || str_contains($lowerDir, 'secret')) {
+                    $isSample = false;
+                }
+            }
+
+            $task->testCases()->create([
+                'stdin' => $pair['in'] ?? '',
+                'expected_output' => $pair['out'],
+                'is_sample' => $isSample,
+                'points' => $points,
+                'sort_order' => $nextOrder++,
+            ]);
+            $imported++;
+        }
+
+        if ($imported === 0) {
+            return back()->with('error', 'No valid .in / .out (or .ans) pairs found inside the ZIP file.');
+        }
+
+        return back()->with('success', "Imported {$imported} test case(s) from ZIP archive.");
+    }
+
+    public function importTestCasesStructured(Request $request, Task $task): RedirectResponse
+    {
+        Gate::authorize('update', $task);
+
+        $validated = $request->validate([
+            'format' => ['required', Rule::in(['json', 'csv'])],
+            'payload' => ['nullable', 'string', 'max:500000'],
+            'file' => ['nullable', 'file', 'max:2048'],
+            'points' => ['required', 'integer', 'min:0', 'max:1000'],
+            'is_sample' => ['boolean'],
+        ]);
+
+        $raw = '';
+        if ($request->hasFile('file')) {
+            $raw = (string) $request->file('file')->get();
+        } elseif (! empty($validated['payload'])) {
+            $raw = $validated['payload'];
+        }
+
+        if (trim($raw) === '') {
+            return back()->with('error', 'Please paste JSON/CSV content or upload a file.');
+        }
+
+        // Strip UTF-8 BOM if exported from Excel
+        $raw = preg_replace('/^\xEF\xBB\xBF/', '', $raw) ?? $raw;
+        $defaultPoints = (int) $validated['points'];
+        $defaultSample = $request->boolean('is_sample');
+        $rows = [];
+
+        if ($validated['format'] === 'json') {
+            $decoded = json_decode($raw, true);
+            if (json_last_error() !== JSON_ERROR_NONE || ! is_array($decoded)) {
+                return back()->with('error', 'Invalid JSON format: '.json_last_error_msg());
+            }
+
+            // Allow wrapper object {"test_cases": [...]}
+            if (isset($decoded['test_cases']) && is_array($decoded['test_cases'])) {
+                $decoded = $decoded['test_cases'];
+            }
+
+            if (! array_is_list($decoded)) {
+                return back()->with('error', 'JSON must be an array of test case objects (e.g. [{"stdin": "...", "expected_output": "..."}]).');
+            }
+
+            foreach ($decoded as $item) {
+                if (! is_array($item)) {
+                    continue;
+                }
+                $stdin = $item['stdin'] ?? $item['input'] ?? '';
+                $expected = $item['expected_output'] ?? $item['output'] ?? null;
+                if ($expected === null || (string) $expected === '') {
+                    continue;
+                }
+
+                $isSample = array_key_exists('is_sample', $item)
+                    ? filter_var($item['is_sample'], FILTER_VALIDATE_BOOLEAN)
+                    : (array_key_exists('sample', $item) ? filter_var($item['sample'], FILTER_VALIDATE_BOOLEAN) : $defaultSample);
+
+                $points = isset($item['points']) && is_numeric($item['points'])
+                    ? max(0, min(1000, (int) $item['points']))
+                    : $defaultPoints;
+
+                $rows[] = [
+                    'stdin' => (string) $stdin,
+                    'expected_output' => (string) $expected,
+                    'is_sample' => $isSample,
+                    'points' => $points,
+                ];
+            }
+        } else {
+            // CSV parser supporting quoted multiline fields
+            $stream = fopen('php://temp', 'r+');
+            fwrite($stream, $raw);
+            rewind($stream);
+
+            $parsedRows = [];
+            while (($cols = fgetcsv($stream)) !== false) {
+                if ($cols === [null] || count($cols) === 0) {
+                    continue;
+                }
+                $parsedRows[] = $cols;
+            }
+            fclose($stream);
+
+            if ($parsedRows === []) {
+                return back()->with('error', 'No rows found in CSV data.');
+            }
+
+            // Detect header row
+            $firstLower = array_map(fn ($c) => strtolower(trim((string) $c)), $parsedRows[0]);
+            $hasHeader = in_array('stdin', $firstLower, true)
+                || in_array('input', $firstLower, true)
+                || in_array('expected_output', $firstLower, true)
+                || in_array('output', $firstLower, true);
+
+            $stdinIdx = 0;
+            $expectedIdx = 1;
+            $sampleIdx = 2;
+            $pointsIdx = 3;
+
+            if ($hasHeader) {
+                $stdinIdx = array_search('stdin', $firstLower, true);
+                if ($stdinIdx === false) {
+                    $stdinIdx = array_search('input', $firstLower, true);
+                }
+                $expectedIdx = array_search('expected_output', $firstLower, true);
+                if ($expectedIdx === false) {
+                    $expectedIdx = array_search('output', $firstLower, true);
+                }
+                $sampleIdx = array_search('is_sample', $firstLower, true);
+                if ($sampleIdx === false) {
+                    $sampleIdx = array_search('sample', $firstLower, true);
+                }
+                $pointsIdx = array_search('points', $firstLower, true);
+
+                if ($expectedIdx === false) {
+                    return back()->with('error', 'CSV header must include an "expected_output" (or "output") column.');
+                }
+
+                array_shift($parsedRows);
+            }
+
+            foreach ($parsedRows as $cols) {
+                $expected = isset($cols[$expectedIdx]) ? (string) $cols[$expectedIdx] : '';
+                if ($expected === '') {
+                    continue;
+                }
+
+                $stdin = ($stdinIdx !== false && isset($cols[$stdinIdx])) ? (string) $cols[$stdinIdx] : '';
+                $isSample = ($sampleIdx !== false && isset($cols[$sampleIdx]) && trim((string) $cols[$sampleIdx]) !== '')
+                    ? filter_var(trim((string) $cols[$sampleIdx]), FILTER_VALIDATE_BOOLEAN)
+                    : $defaultSample;
+                $points = ($pointsIdx !== false && isset($cols[$pointsIdx]) && is_numeric(trim((string) $cols[$pointsIdx])))
+                    ? max(0, min(1000, (int) trim((string) $cols[$pointsIdx])))
+                    : $defaultPoints;
+
+                $rows[] = [
+                    'stdin' => $stdin,
+                    'expected_output' => $expected,
+                    'is_sample' => $isSample,
+                    'points' => $points,
+                ];
+            }
+        }
+
+        if ($rows === []) {
+            return back()->with('error', 'No valid test cases found. Each row must include a non-empty expected_output.');
+        }
+
+        if (count($rows) > 200) {
+            return back()->with('error', 'Please import at most 200 test cases at a time.');
+        }
+
+        $nextOrder = ((int) $task->testCases()->max('sort_order')) + 1;
+        foreach ($rows as $row) {
+            $task->testCases()->create([
+                'stdin' => $row['stdin'],
+                'expected_output' => $row['expected_output'],
+                'is_sample' => $row['is_sample'],
+                'points' => $row['points'],
+                'sort_order' => $nextOrder++,
+            ]);
+        }
+
+        $fmt = strtoupper($validated['format']);
+
+        return back()->with('success', "Imported ".count($rows)." test case(s) from {$fmt}.");
+    }
+
+    public function generateTestCases(Request $request, Task $task, Judge0Service $judge0): JsonResponse
+    {
+        Gate::authorize('update', $task);
+
+        $maxBatch = max(1, (int) config('judge0.max_batch_size', 20));
+
+        $validated = $request->validate([
+            'judge_language_id' => ['required', 'integer', 'exists:judge_languages,id'],
+            'source_code' => ['required', 'string', 'max:100000'],
+            'cases' => ['required', 'array', 'min:1', "max:{$maxBatch}"],
+            'cases.*.stdin' => ['nullable', 'string', 'max:100000'],
+            'cases.*.is_sample' => ['boolean'],
+            'cases.*.points' => ['required', 'integer', 'min:0', 'max:1000'],
+            'save' => ['boolean'],
+        ]);
+
+        $language = JudgeLanguage::findOrFail($validated['judge_language_id']);
+        $cases = $validated['cases'];
+
+        $batchItems = [];
+        foreach ($cases as $case) {
+            $stdin = str_replace(["\r\n", "\r"], "\n", (string) ($case['stdin'] ?? ''));
+            $batchItems[] = [
+                'source_code' => $validated['source_code'],
+                'language_id' => $language->judge0_id,
+                'stdin' => $stdin,
+                'cpu_time_limit' => $task->time_limit_sec,
+                'memory_limit' => $task->memory_limit_kb,
+            ];
+        }
+
+        try {
+            $tokens = $judge0->createBatchSubmissions($batchItems);
+        } catch (\Throwable $e) {
+            return response()->json([
+                'message' => 'Could not reach Judge0 server: '.$e->getMessage(),
+            ], 502);
+        }
+
+        $pendingTokens = $tokens;
+        $resolved = [];
+        $maxAttempts = min(50, max(1, (int) config('judge0.max_poll_attempts', 50)));
+        $pollIntervalUs = max(100, (int) config('judge0.poll_interval_ms', 500)) * 1000;
+
+        try {
+            for ($attempt = 0; $attempt < $maxAttempts && $pendingTokens !== []; $attempt++) {
+                if ($attempt > 0) {
+                    usleep($pollIntervalUs);
+                }
+
+                $fetched = $judge0->getBatchSubmissions($pendingTokens);
+                $stillPending = [];
+
+                foreach ($pendingTokens as $token) {
+                    $item = $fetched[$token] ?? null;
+                    if ($item === null || $judge0->isPendingStatus($item['status_id'])) {
+                        $stillPending[] = $token;
+                        continue;
+                    }
+                    $resolved[$token] = $item;
+                }
+
+                $pendingTokens = $stillPending;
+            }
+        } catch (\Throwable $e) {
+            return response()->json([
+                'message' => 'Failed while polling Judge0 results: '.$e->getMessage(),
+            ], 502);
+        }
+
+        $results = [];
+        $hasError = false;
+
+        foreach ($tokens as $idx => $token) {
+            $item = $resolved[$token] ?? null;
+            $input = $batchItems[$idx]['stdin'];
+            $isSample = (bool) ($cases[$idx]['is_sample'] ?? false);
+            $points = (int) $cases[$idx]['points'];
+
+            if ($item === null) {
+                $hasError = true;
+                $results[] = [
+                    'index' => $idx + 1,
+                    'stdin' => $input,
+                    'expected_output' => '',
+                    'is_sample' => $isSample,
+                    'points' => $points,
+                    'status_description' => 'Evaluation Timed Out',
+                    'time_sec' => null,
+                    'memory_kb' => null,
+                    'ok' => false,
+                    'error' => 'Judge0 did not finish in time.',
+                ];
+                continue;
+            }
+
+            $statusId = $item['status_id'];
+            $ok = $statusId === Judge0Service::STATUS_ACCEPTED;
+            if (! $ok) {
+                $hasError = true;
+            }
+
+            $errorDetail = null;
+            if (! $ok) {
+                $errorDetail = trim((string) ($item['compile_output'] ?: $item['stderr'] ?: $item['message'] ?: $item['status_description']));
+            }
+
+            $results[] = [
+                'index' => $idx + 1,
+                'stdin' => $input,
+                'expected_output' => str_replace(["\r\n", "\r"], "\n", (string) ($item['stdout'] ?? '')),
+                'is_sample' => $isSample,
+                'points' => $points,
+                'status_description' => $item['status_description'],
+                'time_sec' => $item['time_sec'],
+                'memory_kb' => $item['memory_kb'],
+                'ok' => $ok,
+                'error' => $errorDetail,
+            ];
+        }
+
+        $savedCount = 0;
+        if (! $hasError && $request->boolean('save')) {
+            $nextOrder = ((int) $task->testCases()->max('sort_order')) + 1;
+            foreach ($results as $row) {
+                if ($row['expected_output'] === '') {
+                    continue;
+                }
+                $task->testCases()->create([
+                    'stdin' => $row['stdin'],
+                    'expected_output' => $row['expected_output'],
+                    'is_sample' => $row['is_sample'],
+                    'points' => $row['points'],
+                    'sort_order' => $nextOrder++,
+                ]);
+                $savedCount++;
+            }
+        }
+
+        return response()->json([
+            'ok' => ! $hasError,
+            'saved_count' => $savedCount,
+            'results' => $results,
+        ]);
     }
 
     public function submissions(Request $request, Task $task): Response
