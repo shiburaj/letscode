@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Classroom;
 use App\Models\Submission;
 use App\Models\Task;
+use App\Support\LeaderboardBuilder;
 use App\Support\TaskStats;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -134,6 +135,9 @@ class ClassroomController extends Controller
             ];
         });
 
+        $period = LeaderboardBuilder::normalizePeriod((string) $request->string('period'));
+        $leaderboard = LeaderboardBuilder::forClassroom($classroom, $period, $user);
+
         return Inertia::render('Student/Classes/Show', [
             'classroom' => [
                 'id' => $classroom->id,
@@ -144,6 +148,10 @@ class ClassroomController extends Controller
                 'students_count' => $classroom->students()->count(),
             ],
             'tasks' => $taskItems,
+            'leaderboard' => [
+                ...$leaderboard,
+                'period' => $period,
+            ],
         ]);
     }
 

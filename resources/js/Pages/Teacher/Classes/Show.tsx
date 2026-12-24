@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
-import { Head, Link, router } from '@inertiajs/react';
+import { Head, Link, router, usePage } from '@inertiajs/react';
 import {
     ArrowLeft,
+    Award,
     BarChart3,
     Check,
     Copy,
@@ -18,7 +19,9 @@ import {
     Users,
 } from 'lucide-react';
 import AppLayout from '@/Components/AppLayout';
+import LeaderboardView from '@/Components/LeaderboardView';
 import { DifficultyBadge } from '@/Components/StatusBadge';
+import { LeaderboardData, PageProps } from '@/types';
 
 interface Props {
     classroom: {
@@ -50,10 +53,21 @@ interface Props {
         solved_by: number;
         acceptance_rate: number | null;
     }[];
+    leaderboard: LeaderboardData;
 }
 
-export default function TeacherClassShow({ classroom, students, tasks }: Props) {
+export default function TeacherClassShow({ classroom, students, tasks, leaderboard }: Props) {
+    const { auth } = usePage<PageProps>().props;
+    const [activeTab, setActiveTab] = useState<'tasks' | 'leaderboard' | 'students'>('tasks');
     const [copied, setCopied] = useState(false);
+
+    const handlePeriodChange = (nextPeriod: 'all' | 'month' | 'week') => {
+        router.get(
+            `/teacher/classes/${classroom.id}`,
+            { period: nextPeriod === 'all' ? undefined : nextPeriod },
+            { preserveState: true, preserveScroll: true, replace: true }
+        );
+    };
 
     const copyJoinCode = () => {
         navigator.clipboard?.writeText(classroom.join_code);
@@ -143,7 +157,60 @@ export default function TeacherClassShow({ classroom, students, tasks }: Props) 
                     </div>
                 </div>
 
+                {/* Tabs */}
+                <div className="flex flex-wrap items-center gap-2 border-b border-slate-200 dark:border-slate-800 pb-3">
+                    <button
+                        type="button"
+                        onClick={() => setActiveTab('tasks')}
+                        className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer ${
+                            activeTab === 'tasks'
+                                ? 'bg-sky-600 text-white shadow-xs'
+                                : 'text-slate-600 dark:text-slate-400 hover:bg-slate-200/70 dark:hover:bg-slate-800'
+                        }`}
+                    >
+                        Class Tasks ({tasks.length})
+                    </button>
+                    <button
+                        type="button"
+                        onClick={() => setActiveTab('leaderboard')}
+                        className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer ${
+                            activeTab === 'leaderboard'
+                                ? 'bg-amber-500 text-white shadow-xs'
+                                : 'text-slate-600 dark:text-slate-400 hover:bg-slate-200/70 dark:hover:bg-slate-800'
+                        }`}
+                    >
+                        <Award className="w-3.5 h-3.5" />
+                        Top Performers
+                    </button>
+                    <button
+                        type="button"
+                        onClick={() => setActiveTab('students')}
+                        className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer ${
+                            activeTab === 'students'
+                                ? 'bg-sky-600 text-white shadow-xs'
+                                : 'text-slate-600 dark:text-slate-400 hover:bg-slate-200/70 dark:hover:bg-slate-800'
+                        }`}
+                    >
+                        <Users className="w-3.5 h-3.5" />
+                        Students ({students.length})
+                    </button>
+                </div>
+
+                {/* Class Top Performers */}
+                {activeTab === 'leaderboard' && (
+                    <LeaderboardView
+                        performers={leaderboard.performers}
+                        summary={leaderboard.summary}
+                        myStanding={null}
+                        currentUserId={auth.user?.id ?? null}
+                        period={leaderboard.period}
+                        onPeriodChange={handlePeriodChange}
+                        emptyMessage="No enrolled students have submitted solutions for this class yet."
+                    />
+                )}
+
                 {/* Class Tasks */}
+                {activeTab === 'tasks' && (
                 <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/70 overflow-hidden shadow-xs">
                     <div className="px-5 py-3.5 border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900 flex items-center justify-between">
                         <div>
@@ -265,8 +332,10 @@ export default function TeacherClassShow({ classroom, students, tasks }: Props) 
                         </table>
                     )}
                 </div>
+                )}
 
                 {/* Enrolled Students */}
+                {activeTab === 'students' && (
                 <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/70 overflow-hidden shadow-xs">
                     <div className="px-5 py-3.5 border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900">
                         <h2 className="text-base font-semibold text-slate-900 dark:text-white">Enrolled Students ({students.length})</h2>
@@ -311,6 +380,7 @@ export default function TeacherClassShow({ classroom, students, tasks }: Props) 
                         </table>
                     )}
                 </div>
+                )}
             </div>
         </AppLayout>
     );

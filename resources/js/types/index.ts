@@ -131,3 +131,34 @@ export interface TaskDetailedStats {
     } | null;
     is_competition_scoped: boolean;
 }
+
+export interface LeaderboardPerformer {
+    user_id: number;
+    name: string;
+    tasks_solved: number;
+    tasks_attempted: number;
+    total_points: number;
+    total_submissions: number;
+    accepted_submissions: number;
+    acceptance_rate: number | null;
+    avg_time_ms: number | null;
+    last_active_at: string | null;
+    rank: number | null;
+}
+
+export interface LeaderboardSummary {
+    active_students: number;
+    enrolled_students?: number;
+    total_tasks: number;
+    max_possible_points: number;
+    total_submissions: number;
+    total_accepted: number;
+    total_solves: number;
+}
+
+export interface LeaderboardData {
+    period: 'all' | 'month' | 'week';
+    performers: LeaderboardPerformer[];
+    summary: LeaderboardSummary;
+    my_standing: LeaderboardPerformer | null;
+}

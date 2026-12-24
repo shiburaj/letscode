@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Admin\AdminController;
 use App\Http\Controllers\Auth\AuthController;
+use App\Http\Controllers\LeaderboardController;
 use App\Http\Controllers\Student\ClassroomController as StudentClassroomController;
 use App\Http\Controllers\Student\CompetitionController as StudentCompetitionController;
 use App\Http\Controllers\Student\TaskController as StudentTaskController;
@@ -43,6 +44,9 @@ Route::middleware('auth')->group(function () {
         ->name('tasks.unlock');
     Route::get('/tasks/{task:slug}/stats', [StudentTaskController::class, 'stats'])->name('tasks.stats');
     Route::get('/tasks/{task:slug}', [StudentTaskController::class, 'show'])->name('tasks.show');
+
+    // Global Top Performers Leaderboard
+    Route::get('/leaderboard', [LeaderboardController::class, 'index'])->name('leaderboard.index');
 
     // Student Classes (Google Classroom style)
     Route::get('/classes', [StudentClassroomController::class, 'index'])->name('classes.index');

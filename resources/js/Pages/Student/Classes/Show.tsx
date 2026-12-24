@@ -1,8 +1,10 @@
-import React from 'react';
-import { Head, Link, router, useForm } from '@inertiajs/react';
-import { ArrowLeft, CheckCircle2, Circle, Clock, KeyRound, Lock, LogOut, Star, Trophy, Users } from 'lucide-react';
+import React, { useState } from 'react';
+import { Head, Link, router, useForm, usePage } from '@inertiajs/react';
+import { ArrowLeft, Award, CheckCircle2, Circle, Clock, KeyRound, Lock, LogOut, Star, Trophy, Users } from 'lucide-react';
 import AppLayout from '@/Components/AppLayout';
+import LeaderboardView from '@/Components/LeaderboardView';
 import { DifficultyBadge } from '@/Components/StatusBadge';
+import { LeaderboardData, PageProps } from '@/types';
 
 interface ClassTaskItem {
     id: number;
@@ -33,10 +35,21 @@ interface Props {
         students_count: number;
     };
     tasks: ClassTaskItem[];
+    leaderboard: LeaderboardData;
 }
 
-export default function StudentClassShow({ classroom, tasks }: Props) {
+export default function StudentClassShow({ classroom, tasks, leaderboard }: Props) {
+    const { auth } = usePage<PageProps>().props;
+    const [activeTab, setActiveTab] = useState<'tasks' | 'leaderboard'>('tasks');
     const unlockForm = useForm({ code: '' });
+
+    const handlePeriodChange = (nextPeriod: 'all' | 'month' | 'week') => {
+        router.get(
+            `/classes/${classroom.id}`,
+            { period: nextPeriod === 'all' ? undefined : nextPeriod },
+            { preserveState: true, preserveScroll: true, replace: true }
+        );
+    };
 
     const handleLeave = () => {
         if (!window.confirm(`Leave "${classroom.name}"?`)) return;
@@ -88,6 +101,45 @@ export default function StudentClassShow({ classroom, tasks }: Props) {
                     </button>
                 </div>
 
+                {/* Tabs */}
+                <div className="flex flex-wrap items-center gap-2 border-b border-slate-200 dark:border-slate-800 pb-3">
+                    <button
+                        type="button"
+                        onClick={() => setActiveTab('tasks')}
+                        className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer ${
+                            activeTab === 'tasks'
+                                ? 'bg-sky-600 text-white shadow-xs'
+                                : 'text-slate-600 dark:text-slate-400 hover:bg-slate-200/70 dark:hover:bg-slate-800'
+                        }`}
+                    >
+                        Class Tasks ({tasks.length})
+                    </button>
+                    <button
+                        type="button"
+                        onClick={() => setActiveTab('leaderboard')}
+                        className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer ${
+                            activeTab === 'leaderboard'
+                                ? 'bg-amber-500 text-white shadow-xs'
+                                : 'text-slate-600 dark:text-slate-400 hover:bg-slate-200/70 dark:hover:bg-slate-800'
+                        }`}
+                    >
+                        <Award className="w-3.5 h-3.5" />
+                        Top Performers
+                    </button>
+                </div>
+
+                {activeTab === 'leaderboard' ? (
+                    <LeaderboardView
+                        performers={leaderboard.performers}
+                        summary={leaderboard.summary}
+                        myStanding={leaderboard.my_standing}
+                        currentUserId={auth.user?.id ?? null}
+                        period={leaderboard.period}
+                        onPeriodChange={handlePeriodChange}
+                        emptyMessage="No class submissions yet for this period."
+                    />
+                ) : (
+                <>
                 {/* Unlock private task */}
                 <form
                     onSubmit={handleUnlock}
@@ -221,6 +273,8 @@ export default function StudentClassShow({ classroom, tasks }: Props) {
                             </tbody>
                         </table>
                     </div>
+                )}
+                </>
                 )}
             </div>
         </AppLayout>

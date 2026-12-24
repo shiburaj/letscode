@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Teacher;
 use App\Http\Controllers\Controller;
 use App\Models\Classroom;
 use App\Models\User;
+use App\Support\LeaderboardBuilder;
 use App\Support\TaskStats;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -62,7 +63,7 @@ class ClassroomController extends Controller
             ->with('success', "Class \"{$classroom->name}\" created! Share code {$classroom->join_code} with your students.");
     }
 
-    public function show(Classroom $classroom): Response
+    public function show(Request $request, Classroom $classroom): Response
     {
         Gate::authorize('update', $classroom);
 
@@ -72,6 +73,8 @@ class ClassroomController extends Controller
         ]);
 
         $statsByTask = TaskStats::forTasks($classroom->tasks->pluck('id'));
+        $period = LeaderboardBuilder::normalizePeriod((string) $request->string('period'));
+        $leaderboard = LeaderboardBuilder::forClassroom($classroom, $period, $request->user());
 
         return Inertia::render('Teacher/Classes/Show', [
             'classroom' => [
@@ -107,6 +110,10 @@ class ClassroomController extends Controller
                     'acceptance_rate' => $stats['acceptance_rate'],
                 ];
             }),
+            'leaderboard' => [
+                ...$leaderboard,
+                'period' => $period,
+            ],
         ]);
     }
 

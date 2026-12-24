@@ -1,6 +1,6 @@
 import React from 'react';
 import { Link, router, usePage } from '@inertiajs/react';
-import { BookOpen, GraduationCap, LogOut, Shield, Terminal, Trophy, Users } from 'lucide-react';
+import { Award, BookOpen, GraduationCap, LogOut, Shield, Terminal, Trophy, Users } from 'lucide-react';
 import BrandLogo from '@/Components/BrandLogo';
 import ThemeToggle from '@/Components/ThemeToggle';
 import { PageProps } from '@/types';
@@ -57,6 +57,13 @@ export default function AppLayout({ children, fullHeight = false }: AppLayoutPro
                             >
                                 <Trophy className="w-3.5 h-3.5 text-amber-500 dark:text-amber-400" />
                                 Competitions
+                            </Link>
+                            <Link
+                                href="/leaderboard"
+                                className="px-3 py-1.5 rounded-md text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition flex items-center gap-1.5 whitespace-nowrap"
+                            >
+                                <Award className="w-3.5 h-3.5 text-orange-500 dark:text-orange-400" />
+                                Top Performers
                             </Link>
                             {isTeacher && (
                                 <>
