@@ -102,6 +102,8 @@ Route::middleware('auth')->group(function () {
         Route::put('/tasks/{task:slug}', [TeacherTaskController::class, 'update'])->name('tasks.update');
         Route::post('/tasks/{task:slug}/regenerate-code', [TeacherTaskController::class, 'regenerateAccessCode'])
             ->name('tasks.regenerate-code');
+        Route::post('/tasks/{task:slug}/task-of-the-day', [TeacherTaskController::class, 'toggleTaskOfTheDay'])
+            ->name('tasks.task-of-the-day');
         Route::delete('/tasks/{task:slug}', [TeacherTaskController::class, 'destroy'])->name('tasks.destroy');
 
         Route::post('/tasks/{task:slug}/test-cases', [TeacherTaskController::class, 'storeTestCase'])

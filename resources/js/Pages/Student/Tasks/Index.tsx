@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Head, Link, router, useForm } from '@inertiajs/react';
-import { BookOpen, CheckCircle2, Circle, Clock, KeyRound, Lock, Search, Trophy } from 'lucide-react';
+import { ArrowRight, BookOpen, CheckCircle2, Circle, Clock, Flame, KeyRound, Lock, Search, Star, Trophy, Users } from 'lucide-react';
 import AppLayout from '@/Components/AppLayout';
 import { DifficultyBadge } from '@/Components/StatusBadge';
 
@@ -10,6 +10,8 @@ interface TaskListItem {
     slug: string;
     difficulty: 'easy' | 'medium' | 'hard';
     visibility: 'public' | 'private';
+    is_task_of_the_day: boolean;
+    task_of_the_day_at: string | null;
     classroom_id: number | null;
     classroom_name: string | null;
     teacher_name: string | null;
@@ -19,18 +21,27 @@ interface TaskListItem {
     best_score: number | null;
     attempts_count: number;
     progress_status: 'solved' | 'attempted' | 'todo';
+    solved_by: number;
+    attempted_by: number;
+    total_submissions: number;
+    acceptance_rate: number | null;
     languages: { id: number; name: string }[];
+}
+
+interface TaskOfTheDayItem extends TaskListItem {
+    excerpt: string;
 }
 
 interface Props {
     tasks: TaskListItem[];
+    task_of_the_day: TaskOfTheDayItem | null;
     filters: {
         search: string;
         difficulty: string;
     };
 }
 
-export default function StudentTasksIndex({ tasks, filters }: Props) {
+export default function StudentTasksIndex({ tasks, task_of_the_day, filters }: Props) {
     const [search, setSearch] = useState(filters.search ?? '');
     const [difficulty, setDifficulty] = useState(filters.difficulty ?? '');
 
@@ -95,6 +106,136 @@ export default function StudentTasksIndex({ tasks, filters }: Props) {
                     </form>
                 </div>
 
+                {/* Task of the Day Spotlight */}
+                {task_of_the_day && (
+                    <section className="relative overflow-hidden rounded-2xl border border-amber-400/50 dark:border-amber-500/40 bg-gradient-to-br from-amber-50 via-white to-sky-50 dark:from-slate-900 dark:via-slate-900/95 dark:to-amber-950/35 p-6 shadow-sm animate-fade-up">
+                        <div className="pointer-events-none absolute -right-16 -top-16 h-52 w-52 rounded-full bg-amber-400/15 dark:bg-amber-500/10 blur-3xl" />
+                        <div className="relative flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+                            <div className="space-y-3 max-w-2xl">
+                                <div className="flex flex-wrap items-center gap-2">
+                                    <span className="inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-amber-500 to-orange-500 px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-white shadow-xs">
+                                        <Flame className="w-3.5 h-3.5" />
+                                        Task of the Day
+                                    </span>
+                                    <DifficultyBadge difficulty={task_of_the_day.difficulty} />
+                                    {task_of_the_day.classroom_name && (
+                                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-500/10 border border-emerald-500/25 text-[11px] text-emerald-700 dark:text-emerald-300">
+                                            <BookOpen className="w-3 h-3" />
+                                            {task_of_the_day.classroom_name}
+                                        </span>
+                                    )}
+                                    {task_of_the_day.visibility === 'private' && (
+                                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-500/15 border border-amber-500/30 text-[11px] text-amber-700 dark:text-amber-300">
+                                            <Lock className="w-3 h-3" />
+                                            Private
+                                        </span>
+                                    )}
+                                    {task_of_the_day.progress_status === 'solved' && (
+                                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">
+                                            <CheckCircle2 className="w-3 h-3" />
+                                            Solved
+                                        </span>
+                                    )}
+                                </div>
+
+                                <div>
+                                    <Link
+                                        href={`/tasks/${task_of_the_day.slug}`}
+                                        className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 dark:text-white hover:text-amber-600 dark:hover:text-amber-400 transition"
+                                    >
+                                        {task_of_the_day.title}
+                                    </Link>
+                                    {task_of_the_day.excerpt && (
+                                        <p className="mt-1.5 text-sm text-slate-600 dark:text-slate-300 leading-relaxed line-clamp-2">
+                                            {task_of_the_day.excerpt}
+                                        </p>
+                                    )}
+                                </div>
+
+                                <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
+                                    {task_of_the_day.teacher_name && <span>By {task_of_the_day.teacher_name}</span>}
+                                    <span>· {task_of_the_day.test_cases_count} test cases</span>
+                                    <span>· {task_of_the_day.max_points} pts</span>
+                                    {task_of_the_day.due_at && (
+                                        <span>· Due {new Date(task_of_the_day.due_at).toLocaleDateString()}</span>
+                                    )}
+                                </div>
+
+                                {task_of_the_day.languages.length > 0 && (
+                                    <div className="flex flex-wrap gap-1.5">
+                                        {task_of_the_day.languages.slice(0, 6).map((lang) => (
+                                            <span
+                                                key={lang.id}
+                                                className="px-2 py-0.5 rounded bg-white/80 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 text-[11px] font-medium text-slate-700 dark:text-slate-300"
+                                            >
+                                                {lang.name.split(' ')[0]}
+                                            </span>
+                                        ))}
+                                        {task_of_the_day.languages.length > 6 && (
+                                            <span className="px-1.5 py-0.5 text-[11px] text-slate-500">
+                                                +{task_of_the_day.languages.length - 6}
+                                            </span>
+                                        )}
+                                    </div>
+                                )}
+                            </div>
+
+                            <div className="flex flex-col gap-4 lg:min-w-[300px]">
+                                <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-2 gap-2.5">
+                                    <div className="rounded-xl border border-slate-200/80 dark:border-slate-700/70 bg-white/80 dark:bg-slate-950/60 px-3 py-2.5">
+                                        <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400">Solved By</div>
+                                        <div className="mt-0.5 text-lg font-bold font-mono text-emerald-600 dark:text-emerald-400">
+                                            {task_of_the_day.solved_by}
+                                        </div>
+                                    </div>
+                                    <div className="rounded-xl border border-slate-200/80 dark:border-slate-700/70 bg-white/80 dark:bg-slate-950/60 px-3 py-2.5">
+                                        <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400">Attempted By</div>
+                                        <div className="mt-0.5 text-lg font-bold font-mono text-slate-900 dark:text-white">
+                                            {task_of_the_day.attempted_by}
+                                        </div>
+                                    </div>
+                                    <div className="rounded-xl border border-slate-200/80 dark:border-slate-700/70 bg-white/80 dark:bg-slate-950/60 px-3 py-2.5">
+                                        <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400">Submissions</div>
+                                        <div className="mt-0.5 text-lg font-bold font-mono text-slate-900 dark:text-white">
+                                            {task_of_the_day.total_submissions}
+                                        </div>
+                                    </div>
+                                    <div className="rounded-xl border border-slate-200/80 dark:border-slate-700/70 bg-white/80 dark:bg-slate-950/60 px-3 py-2.5">
+                                        <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400">Acceptance</div>
+                                        <div className="mt-0.5 text-lg font-bold font-mono text-sky-600 dark:text-sky-400">
+                                            {task_of_the_day.acceptance_rate !== null ? `${task_of_the_day.acceptance_rate}%` : '—'}
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div className="flex items-center justify-between gap-3">
+                                    <div className="text-xs font-mono text-slate-600 dark:text-slate-300">
+                                        {task_of_the_day.best_score !== null ? (
+                                            <span className="inline-flex items-center gap-1">
+                                                <Trophy className="w-3.5 h-3.5 text-amber-500" />
+                                                Best: {task_of_the_day.best_score} / {task_of_the_day.max_points}
+                                            </span>
+                                        ) : (
+                                            <span className="text-slate-500">Your score: — / {task_of_the_day.max_points}</span>
+                                        )}
+                                    </div>
+                                    <Link
+                                        href={`/tasks/${task_of_the_day.slug}`}
+                                        className="inline-flex items-center gap-1.5 rounded-xl bg-amber-500 hover:bg-amber-600 px-4 py-2 text-xs font-bold text-white shadow-sm transition"
+                                    >
+                                        {task_of_the_day.progress_status === 'solved'
+                                            ? 'Review Solution'
+                                            : task_of_the_day.progress_status === 'attempted'
+                                            ? 'Continue Solving'
+                                            : 'Solve Today\'s Task'}
+                                        <ArrowRight className="w-3.5 h-3.5" />
+                                    </Link>
+                                </div>
+                            </div>
+                        </div>
+                    </section>
+                )}
+
                 {/* Unlock Private Task Card */}
                 <form
                     onSubmit={handleUnlock}
@@ -155,6 +296,7 @@ export default function StudentTasksIndex({ tasks, filters }: Props) {
                                     <th className="px-4 py-3 w-12">Status</th>
                                     <th className="px-4 py-3">Problem</th>
                                     <th className="px-4 py-3">Difficulty</th>
+                                    <th className="px-4 py-3 hidden sm:table-cell">Stats</th>
                                     <th className="px-4 py-3 hidden md:table-cell">Languages</th>
                                     <th className="px-4 py-3 text-right">Score</th>
                                     <th className="px-4 py-3 text-right">Action</th>
@@ -186,6 +328,15 @@ export default function StudentTasksIndex({ tasks, filters }: Props) {
                                                 >
                                                     {task.title}
                                                 </Link>
+                                                {task.is_task_of_the_day && (
+                                                    <span
+                                                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-amber-500/15 border border-amber-500/30 text-[10px] font-bold uppercase tracking-wide text-amber-700 dark:text-amber-300"
+                                                        title="Task of the Day"
+                                                    >
+                                                        <Star className="w-3 h-3 fill-current" />
+                                                        TOTD
+                                                    </span>
+                                                )}
                                                 {task.classroom_name && (
                                                     <Link
                                                         href={`/classes/${task.classroom_id}`}
@@ -212,6 +363,27 @@ export default function StudentTasksIndex({ tasks, filters }: Props) {
                                         </td>
                                         <td className="px-4 py-3.5">
                                             <DifficultyBadge difficulty={task.difficulty} />
+                                        </td>
+                                        <td className="px-4 py-3.5 hidden sm:table-cell">
+                                            <div className="space-y-0.5 text-xs">
+                                                <div className="flex items-center gap-2 font-mono">
+                                                    <span
+                                                        className="inline-flex items-center gap-1 text-emerald-600 dark:text-emerald-400 font-semibold"
+                                                        title="Unique students who solved this task"
+                                                    >
+                                                        <Users className="w-3 h-3" />
+                                                        {task.solved_by} solved
+                                                    </span>
+                                                    {task.acceptance_rate !== null && (
+                                                        <span className="text-slate-500 dark:text-slate-400" title="Acceptance rate">
+                                                            {task.acceptance_rate}%
+                                                        </span>
+                                                    )}
+                                                </div>
+                                                <div className="text-[11px] text-slate-500 font-mono">
+                                                    {task.attempted_by} tried · {task.total_submissions} subs
+                                                </div>
+                                            </div>
                                         </td>
                                         <td className="px-4 py-3.5 hidden md:table-cell">
                                             <div className="flex flex-wrap gap-1">

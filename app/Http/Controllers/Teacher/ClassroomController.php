@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Teacher;
 use App\Http\Controllers\Controller;
 use App\Models\Classroom;
 use App\Models\User;
+use App\Support\TaskStats;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -70,6 +71,8 @@ class ClassroomController extends Controller
             'tasks' => fn ($q) => $q->withCount('testCases')->withSum('testCases as max_points', 'points'),
         ]);
 
+        $statsByTask = TaskStats::forTasks($classroom->tasks->pluck('id'));
+
         return Inertia::render('Teacher/Classes/Show', [
             'classroom' => [
                 'id' => $classroom->id,
@@ -84,17 +87,26 @@ class ClassroomController extends Controller
                 'email' => $s->email,
                 'joined_at' => $s->pivot->joined_at,
             ]),
-            'tasks' => $classroom->tasks->map(fn ($t) => [
-                'id' => $t->id,
-                'title' => $t->title,
-                'slug' => $t->slug,
-                'difficulty' => $t->difficulty,
-                'is_published' => $t->is_published,
-                'visibility' => $t->visibility,
-                'access_code' => $t->access_code,
-                'test_cases_count' => $t->test_cases_count,
-                'max_points' => (int) ($t->max_points ?? 0),
-            ]),
+            'tasks' => $classroom->tasks->map(function ($t) use ($statsByTask) {
+                $stats = $statsByTask[$t->id] ?? TaskStats::empty();
+
+                return [
+                    'id' => $t->id,
+                    'title' => $t->title,
+                    'slug' => $t->slug,
+                    'difficulty' => $t->difficulty,
+                    'is_published' => $t->is_published,
+                    'is_task_of_the_day' => $t->is_task_of_the_day,
+                    'visibility' => $t->visibility,
+                    'access_code' => $t->access_code,
+                    'test_cases_count' => $t->test_cases_count,
+                    'max_points' => (int) ($t->max_points ?? 0),
+                    'submit_count' => $stats['submissions_count'],
+                    'attempted_by' => $stats['attempted_by'],
+                    'solved_by' => $stats['solved_by'],
+                    'acceptance_rate' => $stats['acceptance_rate'],
+                ];
+            }),
         ]);
     }
 

@@ -10,6 +10,7 @@ use App\Models\Task;
 use App\Models\TeacherInviteToken;
 use App\Models\User;
 use App\Services\Judge0Service;
+use App\Support\TaskStats;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Artisan;
@@ -111,24 +112,35 @@ class AdminController extends Controller
                 'tasks_count' => $c->tasks_count,
             ]);
 
-        $tasks = Task::query()
+        $rawTasks = Task::query()
             ->with(['teacher:id,name', 'classroom:id,name'])
-            ->withCount(['testCases', 'submissions as submit_count' => fn ($q) => $q->where('mode', Submission::MODE_SUBMIT)])
+            ->withCount('testCases')
             ->latest('id')
-            ->get()
-            ->map(fn (Task $t) => [
+            ->get();
+
+        $statsByTask = TaskStats::forTasks($rawTasks->pluck('id'));
+
+        $tasks = $rawTasks->map(function (Task $t) use ($statsByTask) {
+            $stats = $statsByTask[$t->id] ?? TaskStats::empty();
+
+            return [
                 'id' => $t->id,
                 'title' => $t->title,
                 'slug' => $t->slug,
                 'difficulty' => $t->difficulty,
                 'is_published' => $t->is_published,
+                'is_task_of_the_day' => $t->is_task_of_the_day,
                 'visibility' => $t->visibility,
                 'access_code' => $t->access_code,
                 'teacher_name' => $t->teacher?->name,
                 'classroom_name' => $t->classroom?->name,
                 'test_cases_count' => $t->test_cases_count,
-                'submit_count' => $t->submit_count,
-            ]);
+                'submit_count' => $stats['submissions_count'],
+                'attempted_by' => $stats['attempted_by'],
+                'solved_by' => $stats['solved_by'],
+                'acceptance_rate' => $stats['acceptance_rate'],
+            ];
+        });
 
         $languages = JudgeLanguage::query()
             ->orderByDesc('is_active')

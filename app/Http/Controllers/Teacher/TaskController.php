@@ -10,6 +10,7 @@ use App\Models\Task;
 use App\Models\TestCase;
 use App\Services\Judge0Service;
 use App\Support\SubmissionFormatter;
+use App\Support\TaskStats;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -30,32 +31,41 @@ class TaskController extends Controller
         $tasks = Task::query()
             ->when(! $user->isAdmin(), fn ($q) => $q->where('teacher_id', $user->id))
             ->with('classroom:id,name')
-            ->withCount([
-                'testCases',
-                'submissions as submit_count' => fn ($q) => $q->where('mode', Submission::MODE_SUBMIT),
-            ])
+            ->withCount('testCases')
             ->withSum('testCases as max_points', 'points')
             ->latest('id')
-            ->get()
-            ->map(fn (Task $task) => [
+            ->get();
+
+        $statsByTask = TaskStats::forTasks($tasks->pluck('id'));
+
+        $items = $tasks->map(function (Task $task) use ($statsByTask) {
+            $stats = $statsByTask[$task->id] ?? TaskStats::empty();
+
+            return [
                 'id' => $task->id,
                 'title' => $task->title,
                 'slug' => $task->slug,
                 'difficulty' => $task->difficulty,
                 'is_published' => $task->is_published,
+                'is_task_of_the_day' => $task->is_task_of_the_day,
+                'task_of_the_day_at' => $task->task_of_the_day_at?->toIso8601String(),
                 'visibility' => $task->visibility,
                 'access_code' => $task->access_code,
                 'classroom_id' => $task->classroom_id,
                 'classroom_name' => $task->classroom?->name,
                 'due_at' => $task->due_at?->toIso8601String(),
                 'test_cases_count' => $task->test_cases_count,
-                'submit_count' => $task->submit_count,
+                'submit_count' => $stats['submissions_count'],
+                'attempted_by' => $stats['attempted_by'],
+                'solved_by' => $stats['solved_by'],
+                'acceptance_rate' => $stats['acceptance_rate'],
                 'max_points' => (int) ($task->max_points ?? 0),
                 'created_at' => $task->created_at?->toIso8601String(),
-            ]);
+            ];
+        });
 
         return Inertia::render('Teacher/Tasks/Index', [
-            'tasks' => $tasks,
+            'tasks' => $items,
         ]);
     }
 
@@ -106,6 +116,10 @@ class TaskController extends Controller
 
         $this->syncTaskLanguages($task, $validated['languages']);
 
+        if (! empty($validated['is_task_of_the_day'])) {
+            $task->markAsTaskOfTheDay();
+        }
+
         return redirect()
             ->route('teacher.tasks.edit', $task)
             ->with('success', 'Task created! Now add sample and hidden test cases.');
@@ -133,6 +147,8 @@ class TaskController extends Controller
                 'time_limit_sec' => $task->time_limit_sec,
                 'memory_limit_kb' => $task->memory_limit_kb,
                 'is_published' => $task->is_published,
+                'is_task_of_the_day' => $task->is_task_of_the_day,
+                'task_of_the_day_at' => $task->task_of_the_day_at?->toIso8601String(),
                 'visibility' => $task->visibility,
                 'access_code' => $task->access_code,
                 'due_at' => $task->due_at?->format('Y-m-d\TH:i'),
@@ -187,7 +203,30 @@ class TaskController extends Controller
 
         $this->syncTaskLanguages($task, $validated['languages']);
 
+        if ($request->has('is_task_of_the_day')) {
+            if ($request->boolean('is_task_of_the_day')) {
+                $task->markAsTaskOfTheDay();
+            } elseif ($task->is_task_of_the_day) {
+                $task->clearTaskOfTheDay();
+            }
+        }
+
         return back()->with('success', 'Task updated successfully.');
+    }
+
+    public function toggleTaskOfTheDay(Task $task): RedirectResponse
+    {
+        Gate::authorize('update', $task);
+
+        if ($task->is_task_of_the_day) {
+            $task->clearTaskOfTheDay();
+
+            return back()->with('success', "Removed \"{$task->title}\" as Task of the Day.");
+        }
+
+        $task->markAsTaskOfTheDay();
+
+        return back()->with('success', "Marked \"{$task->title}\" as Task of the Day.");
     }
 
     public function regenerateAccessCode(Task $task): RedirectResponse
@@ -894,6 +933,7 @@ class TaskController extends Controller
             'time_limit_sec' => ['required', 'numeric', 'min:0.5', 'max:15'],
             'memory_limit_kb' => ['required', 'integer', 'min:16000', 'max:512000'],
             'is_published' => ['boolean'],
+            'is_task_of_the_day' => ['boolean'],
             'visibility' => ['nullable', Rule::in([Task::VISIBILITY_PUBLIC, Task::VISIBILITY_PRIVATE])],
             'due_at' => ['nullable', 'date'],
             'languages' => ['required', 'array', 'min:1'],

@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Facades\DB;
 
 #[Fillable([
     'teacher_id',
@@ -19,6 +20,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
     'time_limit_sec',
     'memory_limit_kb',
     'is_published',
+    'is_task_of_the_day',
+    'task_of_the_day_at',
     'visibility',
     'access_code',
     'due_at',
@@ -34,6 +37,8 @@ class Task extends Model
             'time_limit_sec' => 'float',
             'memory_limit_kb' => 'integer',
             'is_published' => 'boolean',
+            'is_task_of_the_day' => 'boolean',
+            'task_of_the_day_at' => 'datetime',
             'due_at' => 'datetime',
         ];
     }
@@ -41,6 +46,32 @@ class Task extends Model
     public function isPrivate(): bool
     {
         return $this->visibility === self::VISIBILITY_PRIVATE;
+    }
+
+    public function markAsTaskOfTheDay(): void
+    {
+        DB::transaction(function (): void {
+            self::query()
+                ->where('id', '!=', $this->id)
+                ->where('is_task_of_the_day', true)
+                ->update([
+                    'is_task_of_the_day' => false,
+                    'task_of_the_day_at' => null,
+                ]);
+
+            $this->update([
+                'is_task_of_the_day' => true,
+                'task_of_the_day_at' => now(),
+            ]);
+        });
+    }
+
+    public function clearTaskOfTheDay(): void
+    {
+        $this->update([
+            'is_task_of_the_day' => false,
+            'task_of_the_day_at' => null,
+        ]);
     }
 
     public function teacher(): BelongsTo

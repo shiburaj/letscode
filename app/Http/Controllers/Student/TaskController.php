@@ -6,9 +6,11 @@ use App\Http\Controllers\Controller;
 use App\Models\Submission;
 use App\Models\Task;
 use App\Support\SubmissionFormatter;
+use App\Support\TaskStats;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Str;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -37,18 +39,35 @@ class TaskController extends Controller
 
         $tasks = $query->get();
 
+        $taskOfTheDay = Task::query()
+            ->accessibleTo($user)
+            ->where('is_task_of_the_day', true)
+            ->with(['teacher:id,name', 'classroom:id,name', 'languages:id,name,monaco_language'])
+            ->withCount('testCases')
+            ->withSum('testCases as max_points', 'points')
+            ->latest('task_of_the_day_at')
+            ->first();
+
+        $allTaskIds = $tasks->pluck('id');
+        if ($taskOfTheDay && ! $allTaskIds->contains($taskOfTheDay->id)) {
+            $allTaskIds->push($taskOfTheDay->id);
+        }
+
+        $statsByTask = TaskStats::forTasks($allTaskIds);
+
         $userSubmissions = Submission::query()
             ->where('user_id', $user->id)
             ->where('mode', Submission::MODE_SUBMIT)
-            ->whereIn('task_id', $tasks->pluck('id'))
+            ->whereIn('task_id', $allTaskIds)
             ->get()
             ->groupBy('task_id');
 
-        $items = $tasks->map(function (Task $task) use ($userSubmissions) {
+        $formatTask = function (Task $task, bool $includeExcerpt = false) use ($userSubmissions, $statsByTask) {
             $subs = $userSubmissions->get($task->id, collect());
             $best = $subs->sortByDesc('score')->first();
             $maxPoints = (int) ($task->max_points ?? 0);
             $hasAccepted = $subs->contains('verdict', 'Accepted');
+            $stats = $statsByTask[$task->id] ?? TaskStats::empty();
 
             $progressStatus = 'todo';
             if ($hasAccepted || ($maxPoints > 0 && $best && $best->score >= $maxPoints)) {
@@ -57,13 +76,15 @@ class TaskController extends Controller
                 $progressStatus = 'attempted';
             }
 
-            return [
+            $data = [
                 'id' => $task->id,
                 'title' => $task->title,
                 'slug' => $task->slug,
                 'difficulty' => $task->difficulty,
                 'visibility' => $task->visibility,
                 'is_published' => $task->is_published,
+                'is_task_of_the_day' => $task->is_task_of_the_day,
+                'task_of_the_day_at' => $task->task_of_the_day_at?->toIso8601String(),
                 'classroom_id' => $task->classroom_id,
                 'classroom_name' => $task->classroom?->name,
                 'teacher_name' => $task->teacher?->name,
@@ -73,15 +94,28 @@ class TaskController extends Controller
                 'best_score' => $best?->score,
                 'attempts_count' => $subs->count(),
                 'progress_status' => $progressStatus,
+                'solved_by' => $stats['solved_by'],
+                'attempted_by' => $stats['attempted_by'],
+                'total_submissions' => $stats['submissions_count'],
+                'acceptance_rate' => $stats['acceptance_rate'],
                 'languages' => $task->languages->map(fn ($l) => [
                     'id' => $l->id,
                     'name' => $l->name,
                 ]),
             ];
-        });
+
+            if ($includeExcerpt) {
+                $plain = preg_replace('/[#>*_`~]+/', '', (string) $task->description) ?? '';
+                $plain = preg_replace('/\s+/', ' ', $plain) ?? '';
+                $data['excerpt'] = Str::limit(trim($plain), 210);
+            }
+
+            return $data;
+        };
 
         return Inertia::render('Student/Tasks/Index', [
-            'tasks' => $items,
+            'tasks' => $tasks->map(fn (Task $task) => $formatTask($task)),
+            'task_of_the_day' => $taskOfTheDay ? $formatTask($taskOfTheDay, true) : null,
             'filters' => [
                 'search' => $search,
                 'difficulty' => $difficulty,

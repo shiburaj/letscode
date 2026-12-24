@@ -1,6 +1,6 @@
 import React from 'react';
 import { Head, Link, router, useForm } from '@inertiajs/react';
-import { ArrowLeft, CheckCircle2, Circle, Clock, KeyRound, Lock, LogOut, Trophy } from 'lucide-react';
+import { ArrowLeft, CheckCircle2, Circle, Clock, KeyRound, Lock, LogOut, Star, Trophy, Users } from 'lucide-react';
 import AppLayout from '@/Components/AppLayout';
 import { DifficultyBadge } from '@/Components/StatusBadge';
 
@@ -9,12 +9,17 @@ interface ClassTaskItem {
     title: string;
     slug: string;
     difficulty: 'easy' | 'medium' | 'hard';
+    is_task_of_the_day: boolean;
     visibility: 'public' | 'private';
     due_at: string | null;
     test_cases_count: number;
     max_points: number;
     best_score: number | null;
     progress_status: 'solved' | 'attempted' | 'todo';
+    solved_by: number;
+    attempted_by: number;
+    total_submissions: number;
+    acceptance_rate: number | null;
     languages: { id: number; name: string }[];
 }
 
@@ -131,6 +136,7 @@ export default function StudentClassShow({ classroom, tasks }: Props) {
                                     <th className="px-4 py-3 w-12">Status</th>
                                     <th className="px-4 py-3">Task</th>
                                     <th className="px-4 py-3">Difficulty</th>
+                                    <th className="px-4 py-3 hidden sm:table-cell">Stats</th>
                                     <th className="px-4 py-3 text-right">Score</th>
                                     <th className="px-4 py-3 text-right">Action</th>
                                 </tr>
@@ -155,6 +161,11 @@ export default function StudentClassShow({ classroom, tasks }: Props) {
                                                 >
                                                     {task.title}
                                                 </Link>
+                                                {task.is_task_of_the_day && (
+                                                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-amber-500/15 border border-amber-500/30 text-[10px] font-bold uppercase text-amber-700 dark:text-amber-300">
+                                                        <Star className="w-3 h-3 fill-current" /> TOTD
+                                                    </span>
+                                                )}
                                                 {task.visibility === 'private' && (
                                                     <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-amber-500/10 border border-amber-500/25 text-[11px] text-amber-700 dark:text-amber-300">
                                                         <Lock className="w-3 h-3" /> Private
@@ -168,6 +179,24 @@ export default function StudentClassShow({ classroom, tasks }: Props) {
                                         </td>
                                         <td className="px-4 py-3.5">
                                             <DifficultyBadge difficulty={task.difficulty} />
+                                        </td>
+                                        <td className="px-4 py-3.5 hidden sm:table-cell">
+                                            <div className="space-y-0.5 text-xs font-mono">
+                                                <div className="flex items-center gap-2">
+                                                    <span className="inline-flex items-center gap-1 text-emerald-600 dark:text-emerald-400 font-semibold">
+                                                        <Users className="w-3 h-3" />
+                                                        {task.solved_by} solved
+                                                    </span>
+                                                    {task.acceptance_rate !== null && (
+                                                        <span className="text-slate-500 dark:text-slate-400">
+                                                            {task.acceptance_rate}%
+                                                        </span>
+                                                    )}
+                                                </div>
+                                                <div className="text-[11px] text-slate-500">
+                                                    {task.attempted_by} tried · {task.total_submissions} subs
+                                                </div>
+                                            </div>
                                         </td>
                                         <td className="px-4 py-3.5 text-right font-mono text-xs">
                                             {task.best_score !== null ? (

@@ -53,9 +53,11 @@ class DatabaseSeeder extends Seeder
         );
 
         $python = JudgeLanguage::where('judge0_id', 71)->first();
+        $cLang = JudgeLanguage::where('judge0_id', 50)->first();
         $cpp = JudgeLanguage::where('judge0_id', 54)->first();
         $js = JudgeLanguage::where('judge0_id', 63)->first();
         $java = JudgeLanguage::where('judge0_id', 62)->first();
+        $php = JudgeLanguage::where('judge0_id', 68)->first();
 
         // Task 1: Two Sum (Stdin)
         $twoSum = Task::updateOrCreate(
@@ -98,6 +100,12 @@ MD,
         }
         if ($java) {
             $twoSumLangs[$java->id] = ['starter_code' => "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        long target = sc.nextLong();\n        long[] nums = new long[n];\n        for (int i = 0; i < n; i++) nums[i] = sc.nextLong();\n        // Print two indices i j (i < j)\n    }\n}\n"];
+        }
+        if ($cLang) {
+            $twoSumLangs[$cLang->id] = ['starter_code' => "#include <stdio.h>\n\nint main(void) {\n    int n;\n    long long target;\n    if (scanf(\"%d %lld\", &n, &target) != 2) return 0;\n    // Read n integers and print two indices i j (i < j)\n    return 0;\n}\n"];
+        }
+        if ($php) {
+            $twoSumLangs[$php->id] = ['starter_code' => "<?php\n\$tokens = preg_split('/\\s+/', trim(stream_get_contents(STDIN)));\n\$n = (int) \$tokens[0];\n\$target = (int) \$tokens[1];\n\$nums = array_map('intval', array_slice(\$tokens, 2, \$n));\n// Print two indices i j (i < j)\n"];
         }
         $twoSum->languages()->sync($twoSumLangs);
 
@@ -145,6 +153,15 @@ MD,
         if ($js) {
             $multiplesLangs[$js->id] = ['starter_code' => "const fs = require('fs');\nconst n = Number(fs.readFileSync(0, 'utf-8').trim());\n// Compute and print the sum\n"];
         }
+        if ($cLang) {
+            $multiplesLangs[$cLang->id] = ['starter_code' => "#include <stdio.h>\n\nint main(void) {\n    long long n;\n    if (scanf(\"%lld\", &n) != 1) return 0;\n    // Compute and print the sum\n    return 0;\n}\n"];
+        }
+        if ($java) {
+            $multiplesLangs[$java->id] = ['starter_code' => "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        long n = sc.nextLong();\n        // Compute and print the sum\n    }\n}\n"];
+        }
+        if ($php) {
+            $multiplesLangs[$php->id] = ['starter_code' => "<?php\n\$n = (int) trim(stream_get_contents(STDIN));\n// Compute and print the sum\n"];
+        }
         $sumMultiples->languages()->sync($multiplesLangs);
 
         if ($sumMultiples->testCases()->count() === 0) {
@@ -155,5 +172,7 @@ MD,
                 ['stdin' => "1000\n", 'expected_output' => "234168\n", 'is_sample' => false, 'points' => 25, 'sort_order' => 4],
             ]);
         }
+
+        $this->call(CodingTaskSeeder::class);
     }
 }

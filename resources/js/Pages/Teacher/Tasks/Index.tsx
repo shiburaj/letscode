@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Head, Link, router } from '@inertiajs/react';
-import { BarChart3, BookOpen, Check, Copy, Edit3, Eye, EyeOff, Globe, Lock, Plus, PlayCircle, Trash2 } from 'lucide-react';
+import { BarChart3, BookOpen, Check, Copy, Edit3, Eye, EyeOff, Globe, Lock, Plus, PlayCircle, Star, Trash2, Users } from 'lucide-react';
 import AppLayout from '@/Components/AppLayout';
 import { DifficultyBadge } from '@/Components/StatusBadge';
 import TeacherHelpGuide from '@/Components/TeacherHelpGuide';
@@ -11,6 +11,8 @@ interface TeacherTaskItem {
     slug: string;
     difficulty: 'easy' | 'medium' | 'hard';
     is_published: boolean;
+    is_task_of_the_day: boolean;
+    task_of_the_day_at: string | null;
     visibility: 'public' | 'private';
     access_code: string | null;
     classroom_id: number | null;
@@ -18,6 +20,9 @@ interface TeacherTaskItem {
     due_at: string | null;
     test_cases_count: number;
     submit_count: number;
+    attempted_by: number;
+    solved_by: number;
+    acceptance_rate: number | null;
     max_points: number;
     created_at: string | null;
 }
@@ -30,6 +35,10 @@ export default function TeacherTasksIndex({ tasks }: { tasks: TeacherTaskItem[] 
             return;
         }
         router.delete(`/teacher/tasks/${task.slug}`);
+    };
+
+    const handleToggleTotd = (task: TeacherTaskItem) => {
+        router.post(`/teacher/tasks/${task.slug}/task-of-the-day`, {}, { preserveScroll: true });
     };
 
     const copyCode = (taskId: number, code: string) => {
@@ -92,6 +101,7 @@ export default function TeacherTasksIndex({ tasks }: { tasks: TeacherTaskItem[] 
                                     <th className="px-4 py-3">Class</th>
                                     <th className="px-4 py-3">Access</th>
                                     <th className="px-4 py-3">Status</th>
+                                    <th className="px-4 py-3">Stats</th>
                                     <th className="px-4 py-3 text-right">Cases / Pts</th>
                                     <th className="px-4 py-3 text-right">Actions</th>
                                 </tr>
@@ -100,15 +110,22 @@ export default function TeacherTasksIndex({ tasks }: { tasks: TeacherTaskItem[] 
                                 {tasks.map((task) => (
                                     <tr key={task.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/40 transition">
                                         <td className="px-4 py-3.5">
-                                            <Link
-                                                href={`/teacher/tasks/${task.slug}/edit`}
-                                                className="font-semibold text-slate-900 dark:text-slate-100 hover:text-sky-600 dark:hover:text-sky-400 transition block"
-                                            >
-                                                {task.title}
-                                            </Link>
+                                            <div className="flex flex-wrap items-center gap-2">
+                                                <Link
+                                                    href={`/teacher/tasks/${task.slug}/edit`}
+                                                    className="font-semibold text-slate-900 dark:text-slate-100 hover:text-sky-600 dark:hover:text-sky-400 transition"
+                                                >
+                                                    {task.title}
+                                                </Link>
+                                                {task.is_task_of_the_day && (
+                                                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-500/15 border border-amber-500/30 text-[10px] font-bold uppercase tracking-wide text-amber-700 dark:text-amber-300">
+                                                        <Star className="w-3 h-3 fill-current" />
+                                                        Task of the Day
+                                                    </span>
+                                                )}
+                                            </div>
                                             <div className="mt-0.5 flex items-center gap-2">
                                                 <DifficultyBadge difficulty={task.difficulty} />
-                                                <span className="text-xs text-slate-500 font-mono">{task.submit_count} submissions</span>
                                             </div>
                                         </td>
                                         <td className="px-4 py-3.5 text-xs">
@@ -164,11 +181,45 @@ export default function TeacherTasksIndex({ tasks }: { tasks: TeacherTaskItem[] 
                                                 </span>
                                             )}
                                         </td>
+                                        <td className="px-4 py-3.5">
+                                            <div className="space-y-0.5 text-xs font-mono">
+                                                <div className="flex items-center gap-2">
+                                                    <span className="inline-flex items-center gap-1 text-emerald-600 dark:text-emerald-400 font-semibold">
+                                                        <Users className="w-3 h-3" />
+                                                        {task.solved_by} solved
+                                                    </span>
+                                                    {task.acceptance_rate !== null && (
+                                                        <span className="text-slate-500 dark:text-slate-400">
+                                                            {task.acceptance_rate}%
+                                                        </span>
+                                                    )}
+                                                </div>
+                                                <div className="text-[11px] text-slate-500">
+                                                    {task.attempted_by} tried · {task.submit_count} subs
+                                                </div>
+                                            </div>
+                                        </td>
                                         <td className="px-4 py-3.5 text-right font-mono text-xs text-slate-600 dark:text-slate-300">
                                             {task.test_cases_count} cases ({task.max_points} pts)
                                         </td>
                                         <td className="px-4 py-3.5">
                                             <div className="flex items-center justify-end gap-1.5">
+                                                <button
+                                                    type="button"
+                                                    onClick={() => handleToggleTotd(task)}
+                                                    className={`p-1.5 rounded-md transition cursor-pointer ${
+                                                        task.is_task_of_the_day
+                                                            ? 'text-amber-500 bg-amber-500/15 hover:bg-amber-500/25'
+                                                            : 'text-slate-400 hover:text-amber-500 hover:bg-slate-100 dark:hover:bg-slate-800'
+                                                    }`}
+                                                    title={
+                                                        task.is_task_of_the_day
+                                                            ? 'Remove as Task of the Day'
+                                                            : 'Set as Task of the Day'
+                                                    }
+                                                >
+                                                    <Star className={`w-4 h-4 ${task.is_task_of_the_day ? 'fill-current' : ''}`} />
+                                                </button>
                                                 <Link
                                                     href={`/tasks/${task.slug}`}
                                                     className="p-1.5 rounded-md text-slate-400 hover:text-emerald-500 dark:hover:text-emerald-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition"

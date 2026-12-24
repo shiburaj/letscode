@@ -12,8 +12,10 @@ import {
     Lock,
     Plus,
     RefreshCw,
+    Star,
     Trash2,
     UserMinus,
+    Users,
 } from 'lucide-react';
 import AppLayout from '@/Components/AppLayout';
 import { DifficultyBadge } from '@/Components/StatusBadge';
@@ -38,10 +40,15 @@ interface Props {
         slug: string;
         difficulty: string;
         is_published: boolean;
+        is_task_of_the_day: boolean;
         visibility: 'public' | 'private';
         access_code: string | null;
         test_cases_count: number;
         max_points: number;
+        submit_count: number;
+        attempted_by: number;
+        solved_by: number;
+        acceptance_rate: number | null;
     }[];
 }
 
@@ -165,6 +172,7 @@ export default function TeacherClassShow({ classroom, students, tasks }: Props) 
                                     <th className="px-4 py-2.5">Task</th>
                                     <th className="px-4 py-2.5">Access</th>
                                     <th className="px-4 py-2.5">Status</th>
+                                    <th className="px-4 py-2.5">Stats</th>
                                     <th className="px-4 py-2.5 text-right">Cases / Pts</th>
                                     <th className="px-4 py-2.5 text-right">Actions</th>
                                 </tr>
@@ -173,12 +181,19 @@ export default function TeacherClassShow({ classroom, students, tasks }: Props) 
                                 {tasks.map((task) => (
                                     <tr key={task.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/40">
                                         <td className="px-4 py-3">
-                                            <Link
-                                                href={`/teacher/tasks/${task.slug}/edit`}
-                                                className="font-semibold text-slate-900 dark:text-slate-100 hover:text-sky-600 dark:hover:text-sky-400"
-                                            >
-                                                {task.title}
-                                            </Link>
+                                            <div className="flex flex-wrap items-center gap-2">
+                                                <Link
+                                                    href={`/teacher/tasks/${task.slug}/edit`}
+                                                    className="font-semibold text-slate-900 dark:text-slate-100 hover:text-sky-600 dark:hover:text-sky-400"
+                                                >
+                                                    {task.title}
+                                                </Link>
+                                                {task.is_task_of_the_day && (
+                                                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-amber-500/15 border border-amber-500/30 text-[10px] font-bold uppercase text-amber-700 dark:text-amber-300">
+                                                        <Star className="w-3 h-3 fill-current" /> TOTD
+                                                    </span>
+                                                )}
+                                            </div>
                                             <div className="mt-0.5">
                                                 <DifficultyBadge difficulty={task.difficulty} />
                                             </div>
@@ -204,6 +219,24 @@ export default function TeacherClassShow({ classroom, students, tasks }: Props) 
                                                     <EyeOff className="w-3.5 h-3.5" /> Draft
                                                 </span>
                                             )}
+                                        </td>
+                                        <td className="px-4 py-3">
+                                            <div className="space-y-0.5 text-xs font-mono">
+                                                <div className="flex items-center gap-2">
+                                                    <span className="inline-flex items-center gap-1 text-emerald-600 dark:text-emerald-400 font-semibold">
+                                                        <Users className="w-3 h-3" />
+                                                        {task.solved_by} solved
+                                                    </span>
+                                                    {task.acceptance_rate !== null && (
+                                                        <span className="text-slate-500 dark:text-slate-400">
+                                                            {task.acceptance_rate}%
+                                                        </span>
+                                                    )}
+                                                </div>
+                                                <div className="text-[11px] text-slate-500">
+                                                    {task.attempted_by} tried · {task.submit_count} subs
+                                                </div>
+                                            </div>
                                         </td>
                                         <td className="px-4 py-3 text-right font-mono text-xs text-slate-600 dark:text-slate-300">
                                             {task.test_cases_count} ({task.max_points} pts)

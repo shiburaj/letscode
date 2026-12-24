@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Classroom;
 use App\Models\Submission;
 use App\Models\Task;
+use App\Support\TaskStats;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -88,18 +89,22 @@ class ClassroomController extends Controller
             ->withSum('testCases as max_points', 'points')
             ->get();
 
+        $taskIds = $tasks->pluck('id');
+        $statsByTask = TaskStats::forTasks($taskIds);
+
         $userSubmissions = Submission::query()
             ->where('user_id', $user->id)
             ->where('mode', Submission::MODE_SUBMIT)
-            ->whereIn('task_id', $tasks->pluck('id'))
+            ->whereIn('task_id', $taskIds)
             ->get()
             ->groupBy('task_id');
 
-        $taskItems = $tasks->map(function (Task $task) use ($userSubmissions) {
+        $taskItems = $tasks->map(function (Task $task) use ($userSubmissions, $statsByTask) {
             $subs = $userSubmissions->get($task->id, collect());
             $best = $subs->sortByDesc('score')->first();
             $maxPoints = (int) ($task->max_points ?? 0);
             $hasAccepted = $subs->contains('verdict', 'Accepted');
+            $stats = $statsByTask[$task->id] ?? TaskStats::empty();
 
             $progressStatus = 'todo';
             if ($hasAccepted || ($maxPoints > 0 && $best && $best->score >= $maxPoints)) {
@@ -113,12 +118,18 @@ class ClassroomController extends Controller
                 'title' => $task->title,
                 'slug' => $task->slug,
                 'difficulty' => $task->difficulty,
+                'is_task_of_the_day' => $task->is_task_of_the_day,
                 'visibility' => $task->visibility,
                 'due_at' => $task->due_at?->toIso8601String(),
                 'test_cases_count' => $task->test_cases_count,
                 'max_points' => $maxPoints,
                 'best_score' => $best?->score,
+                'attempts_count' => $subs->count(),
                 'progress_status' => $progressStatus,
+                'solved_by' => $stats['solved_by'],
+                'attempted_by' => $stats['attempted_by'],
+                'total_submissions' => $stats['submissions_count'],
+                'acceptance_rate' => $stats['acceptance_rate'],
                 'languages' => $task->languages->map(fn ($l) => ['id' => $l->id, 'name' => $l->name]),
             ];
         });

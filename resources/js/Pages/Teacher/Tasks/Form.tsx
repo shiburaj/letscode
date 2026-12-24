@@ -13,6 +13,7 @@ import {
     PlayCircle,
     RefreshCw,
     Save,
+    Star,
 } from 'lucide-react';
 import AppLayout from '@/Components/AppLayout';
 import TeacherHelpGuide from '@/Components/TeacherHelpGuide';
@@ -36,6 +37,7 @@ interface EditableTask {
     time_limit_sec: number;
     memory_limit_kb: number;
     is_published: boolean;
+    is_task_of_the_day: boolean;
     visibility: 'public' | 'private';
     access_code: string | null;
     due_at: string | null;
@@ -64,7 +66,7 @@ export default function TeacherTaskForm({ task, available_languages, classrooms,
         if (task) {
             return task.languages.map((l) => ({ id: l.id, starter_code: l.starter_code ?? '' }));
         }
-        const defaults = available_languages.filter((l) => [71, 54, 63].includes(l.judge0_id));
+        const defaults = available_languages.filter((l) => [50, 62, 63, 68, 71].includes(l.judge0_id));
         const picked = defaults.length > 0 ? defaults : available_languages.slice(0, 2);
         return picked.map((l) => ({ id: l.id, starter_code: l.default_template ?? '' }));
     }, [task, available_languages]);
@@ -79,6 +81,7 @@ export default function TeacherTaskForm({ task, available_languages, classrooms,
         time_limit_sec: task?.time_limit_sec ?? 2,
         memory_limit_kb: task?.memory_limit_kb ?? 128000,
         is_published: task?.is_published ?? false,
+        is_task_of_the_day: task?.is_task_of_the_day ?? false,
         visibility: task?.visibility ?? 'public',
         due_at: task?.due_at ?? '',
         languages: initialSelectedLangs,
@@ -331,17 +334,34 @@ export default function TeacherTaskForm({ task, available_languages, classrooms,
                                     className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-1.5 text-xs text-slate-900 dark:text-white focus:border-sky-500 focus:outline-none"
                                 />
                             </div>
-                            <label className="inline-flex items-center gap-2 cursor-pointer select-none">
-                                <input
-                                    type="checkbox"
-                                    checked={data.is_published}
-                                    onChange={(e) => setData('is_published', e.target.checked)}
-                                    className="h-4 w-4 rounded border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-sky-500"
-                                />
-                                <span className="text-xs font-medium text-slate-700 dark:text-slate-200">
-                                    Published
-                                </span>
-                            </label>
+                            <div className="flex flex-col gap-2">
+                                <label className="inline-flex items-center gap-2 cursor-pointer select-none">
+                                    <input
+                                        type="checkbox"
+                                        checked={data.is_published}
+                                        onChange={(e) => setData('is_published', e.target.checked)}
+                                        className="h-4 w-4 rounded border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-sky-500"
+                                    />
+                                    <span className="text-xs font-medium text-slate-700 dark:text-slate-200">
+                                        Published
+                                    </span>
+                                </label>
+                                <label
+                                    className="inline-flex items-center gap-2 cursor-pointer select-none"
+                                    title="Highlights this task separately at the top of the student home page"
+                                >
+                                    <input
+                                        type="checkbox"
+                                        checked={data.is_task_of_the_day}
+                                        onChange={(e) => setData('is_task_of_the_day', e.target.checked)}
+                                        className="h-4 w-4 rounded border-amber-300 dark:border-amber-700 bg-white dark:bg-slate-900 text-amber-500"
+                                    />
+                                    <span className="inline-flex items-center gap-1 text-xs font-medium text-amber-700 dark:text-amber-300">
+                                        <Star className={`w-3.5 h-3.5 ${data.is_task_of_the_day ? 'fill-current' : ''}`} />
+                                        Task of the Day
+                                    </span>
+                                </label>
+                            </div>
                         </div>
                     </div>
 

@@ -16,6 +16,7 @@ import {
     Plus,
     RefreshCw,
     Shield,
+    Star,
     Trash2,
     Users,
     XCircle,
@@ -73,12 +74,16 @@ interface AdminTaskItem {
     slug: string;
     difficulty: string;
     is_published: boolean;
+    is_task_of_the_day: boolean;
     visibility: 'public' | 'private';
     access_code: string | null;
     teacher_name: string | null;
     classroom_name: string | null;
     test_cases_count: number;
     submit_count: number;
+    attempted_by: number;
+    solved_by: number;
+    acceptance_rate: number | null;
 }
 
 interface AdminLanguageItem {
@@ -172,6 +177,10 @@ export default function AdminDashboard({
 
     const handleToggleLanguage = (langId: number) => {
         router.post(`/admin/languages/${langId}/toggle`, {}, { preserveScroll: true });
+    };
+
+    const handleToggleTotd = (slug: string) => {
+        router.post(`/teacher/tasks/${slug}/task-of-the-day`, {}, { preserveScroll: true });
     };
 
     const handleApproveRequest = (req: TeacherRequestItem) => {
@@ -796,7 +805,7 @@ export default function AdminDashboard({
                                     <th className="px-4 py-3">Task</th>
                                     <th className="px-4 py-3">Teacher / Class</th>
                                     <th className="px-4 py-3">Access</th>
-                                    <th className="px-4 py-3 text-right">Stats</th>
+                                    <th className="px-4 py-3">Stats</th>
                                     <th className="px-4 py-3 text-right">Manage</th>
                                 </tr>
                             </thead>
@@ -804,7 +813,14 @@ export default function AdminDashboard({
                                 {tasks.map((t) => (
                                     <tr key={t.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/40">
                                         <td className="px-4 py-3">
-                                            <div className="font-semibold text-slate-900 dark:text-white">{t.title}</div>
+                                            <div className="flex flex-wrap items-center gap-2">
+                                                <div className="font-semibold text-slate-900 dark:text-white">{t.title}</div>
+                                                {t.is_task_of_the_day && (
+                                                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-amber-500/15 border border-amber-500/30 text-[10px] font-bold uppercase text-amber-700 dark:text-amber-300">
+                                                        <Star className="w-3 h-3 fill-current" /> TOTD
+                                                    </span>
+                                                )}
+                                            </div>
                                             <div className="mt-0.5 flex items-center gap-2">
                                                 <DifficultyBadge difficulty={t.difficulty} />
                                                 <span className="text-[11px] text-slate-500">
@@ -827,16 +843,44 @@ export default function AdminDashboard({
                                                 </span>
                                             )}
                                         </td>
-                                        <td className="px-4 py-3 text-right font-mono text-xs text-slate-500">
-                                            {t.test_cases_count} cases · {t.submit_count} subs
+                                        <td className="px-4 py-3 font-mono text-xs text-slate-500">
+                                            <div className="flex items-center gap-2">
+                                                <span className="text-emerald-600 dark:text-emerald-400 font-semibold">
+                                                    {t.solved_by} solved
+                                                </span>
+                                                {t.acceptance_rate !== null && (
+                                                    <span>{t.acceptance_rate}%</span>
+                                                )}
+                                            </div>
+                                            <div className="text-[11px]">
+                                                {t.attempted_by} tried · {t.submit_count} subs · {t.test_cases_count} cases
+                                            </div>
                                         </td>
                                         <td className="px-4 py-3 text-right">
-                                            <Link
-                                                href={`/teacher/tasks/${t.slug}/edit`}
-                                                className="text-xs font-semibold text-sky-600 dark:text-sky-400 hover:underline"
-                                            >
-                                                Edit →
-                                            </Link>
+                                            <div className="inline-flex items-center gap-2">
+                                                <button
+                                                    type="button"
+                                                    onClick={() => handleToggleTotd(t.slug)}
+                                                    className={`p-1.5 rounded-md transition cursor-pointer ${
+                                                        t.is_task_of_the_day
+                                                            ? 'text-amber-500 bg-amber-500/15 hover:bg-amber-500/25'
+                                                            : 'text-slate-400 hover:text-amber-500 hover:bg-slate-100 dark:hover:bg-slate-800'
+                                                    }`}
+                                                    title={
+                                                        t.is_task_of_the_day
+                                                            ? 'Remove as Task of the Day'
+                                                            : 'Set as Task of the Day'
+                                                    }
+                                                >
+                                                    <Star className={`w-4 h-4 ${t.is_task_of_the_day ? 'fill-current' : ''}`} />
+                                                </button>
+                                                <Link
+                                                    href={`/teacher/tasks/${t.slug}/edit`}
+                                                    className="text-xs font-semibold text-sky-600 dark:text-sky-400 hover:underline"
+                                                >
+                                                    Edit →
+                                                </Link>
+                                            </div>
                                         </td>
                                     </tr>
                                 ))}
