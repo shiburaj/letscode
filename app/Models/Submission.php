@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 #[Fillable([
     'task_id',
+    'competition_id',
     'user_id',
     'judge_language_id',
     'source_code',
@@ -53,6 +54,11 @@ class Submission extends Model
     public function task(): BelongsTo
     {
         return $this->belongsTo(Task::class);
+    }
+
+    public function competition(): BelongsTo
+    {
+        return $this->belongsTo(Competition::class);
     }
 
     public function user(): BelongsTo

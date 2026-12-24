@@ -3,9 +3,11 @@
 use App\Http\Controllers\Admin\AdminController;
 use App\Http\Controllers\Auth\AuthController;
 use App\Http\Controllers\Student\ClassroomController as StudentClassroomController;
+use App\Http\Controllers\Student\CompetitionController as StudentCompetitionController;
 use App\Http\Controllers\Student\TaskController as StudentTaskController;
 use App\Http\Controllers\SubmissionController;
 use App\Http\Controllers\Teacher\ClassroomController as TeacherClassroomController;
+use App\Http\Controllers\Teacher\CompetitionController as TeacherCompetitionController;
 use App\Http\Controllers\Teacher\TaskController as TeacherTaskController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
@@ -48,6 +50,26 @@ Route::middleware('auth')->group(function () {
         ->name('classes.join');
     Route::get('/classes/{classroom}', [StudentClassroomController::class, 'show'])->name('classes.show');
     Route::delete('/classes/{classroom}/leave', [StudentClassroomController::class, 'leave'])->name('classes.leave');
+
+    // Competitions / Contests
+    Route::get('/competitions', [StudentCompetitionController::class, 'index'])->name('competitions.index');
+    Route::post('/competitions/join', [StudentCompetitionController::class, 'joinByCode'])
+        ->middleware('throttle:codes')
+        ->name('competitions.join-code');
+    Route::get('/competitions/{competition:slug}', [StudentCompetitionController::class, 'show'])
+        ->name('competitions.show');
+    Route::post('/competitions/{competition:slug}/join', [StudentCompetitionController::class, 'join'])
+        ->name('competitions.join');
+    Route::get('/competitions/{competition:slug}/leaderboard', [StudentCompetitionController::class, 'leaderboard'])
+        ->name('competitions.leaderboard');
+    Route::get('/competitions/{competition:slug}/tasks/{task:slug}', [StudentCompetitionController::class, 'showTask'])
+        ->name('competitions.tasks.show');
+    Route::post('/competitions/{competition:slug}/tasks/{task:slug}/run', [StudentCompetitionController::class, 'runTask'])
+        ->middleware('throttle:submissions')
+        ->name('competitions.tasks.run');
+    Route::post('/competitions/{competition:slug}/tasks/{task:slug}/submit', [StudentCompetitionController::class, 'submitTask'])
+        ->middleware('throttle:submissions')
+        ->name('competitions.tasks.submit');
 
     // Run & Submit Code (rate limited)
     Route::post('/tasks/{task:slug}/run', [SubmissionController::class, 'run'])
@@ -102,6 +124,29 @@ Route::middleware('auth')->group(function () {
             ->name('tasks.submissions');
         Route::get('/tasks/{task:slug}/grades/export', [TeacherTaskController::class, 'exportGrades'])
             ->name('tasks.grades.export');
+
+        // Teacher Competitions
+        Route::get('/competitions', [TeacherCompetitionController::class, 'index'])->name('competitions.index');
+        Route::get('/competitions/create', [TeacherCompetitionController::class, 'create'])->name('competitions.create');
+        Route::post('/competitions', [TeacherCompetitionController::class, 'store'])->name('competitions.store');
+        Route::get('/competitions/{competition:slug}/edit', [TeacherCompetitionController::class, 'edit'])
+            ->name('competitions.edit');
+        Route::put('/competitions/{competition:slug}', [TeacherCompetitionController::class, 'update'])
+            ->name('competitions.update');
+        Route::delete('/competitions/{competition:slug}', [TeacherCompetitionController::class, 'destroy'])
+            ->name('competitions.destroy');
+        Route::post('/competitions/{competition:slug}/regenerate-code', [TeacherCompetitionController::class, 'regenerateCode'])
+            ->name('competitions.regenerate-code');
+        Route::post('/competitions/{competition:slug}/tasks', [TeacherCompetitionController::class, 'attachTask'])
+            ->name('competitions.tasks.attach');
+        Route::put('/competitions/{competition:slug}/tasks/{task:slug}', [TeacherCompetitionController::class, 'updateTask'])
+            ->name('competitions.tasks.update');
+        Route::delete('/competitions/{competition:slug}/tasks/{task:slug}', [TeacherCompetitionController::class, 'detachTask'])
+            ->name('competitions.tasks.detach');
+        Route::get('/competitions/{competition:slug}/leaderboard', [TeacherCompetitionController::class, 'leaderboard'])
+            ->name('competitions.leaderboard');
+        Route::get('/competitions/{competition:slug}/export', [TeacherCompetitionController::class, 'export'])
+            ->name('competitions.export');
     });
 
     // System Administrator Panel

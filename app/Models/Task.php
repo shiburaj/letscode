@@ -86,6 +86,13 @@ class Task extends Model
         return $this->hasMany(Submission::class)->latest('id');
     }
 
+    public function competitions(): BelongsToMany
+    {
+        return $this->belongsToMany(Competition::class, 'competition_task')
+            ->withPivot(['label', 'points_override', 'sort_order'])
+            ->withTimestamps();
+    }
+
     public function scopeAccessibleTo(Builder $query, User $user): Builder
     {
         if ($user->isAdmin()) {

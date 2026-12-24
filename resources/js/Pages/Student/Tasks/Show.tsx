@@ -15,11 +15,14 @@ import {
     RotateCcw,
     Send,
     Terminal,
+    Timer,
+    Trophy,
     XCircle,
 } from 'lucide-react';
 import AppLayout from '@/Components/AppLayout';
 import { DifficultyBadge, VerdictBadge } from '@/Components/StatusBadge';
 import { useTheme } from '@/hooks/useTheme';
+import { formatDuration, formatRemaining, useServerClock } from '@/lib/time';
 import { JudgeLanguage, SampleTestCase, SubmissionItem } from '@/types';
 
 interface TaskDetail {
@@ -39,19 +42,45 @@ interface TaskDetail {
     max_points: number;
 }
 
+interface CompetitionContext {
+    id: number;
+    title: string;
+    slug: string;
+    label: string;
+    status: 'upcoming' | 'live' | 'ended';
+    starts_at: string;
+    ends_at: string;
+    server_now: string;
+    is_organizer: boolean;
+    task_started_at: string | null;
+    is_solved: boolean;
+    time_taken_seconds: number | null;
+    task_elapsed_seconds: number | null;
+    run_url: string;
+    submit_url: string;
+}
+
 interface Props {
     task: TaskDetail;
     submissions: SubmissionItem[];
     initial_code: string | null;
     initial_language_id: number | null;
+    competition?: CompetitionContext | null;
 }
 
 function getCsrfToken(): string {
     return document.querySelector<HTMLMetaElement>('meta[name="csrf-token"]')?.content ?? '';
 }
 
-export default function StudentTaskShow({ task, submissions: initialSubmissions, initial_code, initial_language_id }: Props) {
+export default function StudentTaskShow({
+    task,
+    submissions: initialSubmissions,
+    initial_code,
+    initial_language_id,
+    competition = null,
+}: Props) {
     const { isDark } = useTheme();
+    const nowMs = useServerClock(competition?.server_now ?? new Date().toISOString());
     const defaultLanguage = useMemo(() => {
         if (initial_language_id) {
             const match = task.languages.find((l) => l.id === initial_language_id);
@@ -156,7 +185,13 @@ export default function StudentTaskShow({ task, submissions: initialSubmissions,
         queueStartedAtRef.current = Date.now();
 
         try {
-            const url = mode === 'run' ? `/tasks/${task.slug}/run` : `/tasks/${task.slug}/submit`;
+            const url = competition
+                ? mode === 'run'
+                    ? competition.run_url
+                    : competition.submit_url
+                : mode === 'run'
+                ? `/tasks/${task.slug}/run`
+                : `/tasks/${task.slug}/submit`;
             const body: Record<string, unknown> = {
                 judge_language_id: selectedLanguage.id,
                 source_code: currentCode,
@@ -215,18 +250,67 @@ export default function StudentTaskShow({ task, submissions: initialSubmissions,
     const isRunning =
         isDispatching || activeSubmission?.status === 'queued' || activeSubmission?.status === 'running';
 
+    const compEndsMs = competition ? new Date(competition.ends_at).getTime() : 0;
+    const compLiveStatus = competition
+        ? nowMs < new Date(competition.starts_at).getTime()
+            ? 'upcoming'
+            : nowMs > compEndsMs
+            ? 'ended'
+            : 'live'
+        : null;
+    const taskElapsedLiveSec =
+        competition?.task_started_at && !competition.is_solved && compLiveStatus === 'live'
+            ? Math.max(0, (nowMs - new Date(competition.task_started_at).getTime()) / 1000)
+            : competition?.task_elapsed_seconds ?? null;
+
     return (
         <AppLayout fullHeight>
-            <Head title={task.title} />
+            <Head title={competition ? `[${competition.label}] ${task.title}` : task.title} />
+            {competition && (
+                <div className="shrink-0 px-4 sm:px-6 py-2 border-b border-amber-500/30 bg-amber-500/10 flex flex-wrap items-center justify-between gap-2 text-xs">
+                    <div className="flex items-center gap-2 font-semibold text-amber-800 dark:text-amber-200">
+                        <Trophy className="w-4 h-4 text-amber-500" />
+                        <Link href={`/competitions/${competition.slug}`} className="hover:underline">
+                            {competition.title}
+                        </Link>
+                        <span className="px-1.5 py-0.5 rounded bg-amber-500/20 font-mono">
+                            Problem {competition.label}
+                        </span>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-4 font-mono">
+                        {taskElapsedLiveSec !== null && (
+                            <span className="inline-flex items-center gap-1 text-sky-700 dark:text-sky-300">
+                                <Clock className="w-3.5 h-3.5" />
+                                Task Time: {formatDuration(taskElapsedLiveSec)}
+                            </span>
+                        )}
+                        <span
+                            className={`inline-flex items-center gap-1 font-bold ${
+                                compLiveStatus === 'live'
+                                    ? 'text-emerald-700 dark:text-emerald-300'
+                                    : 'text-rose-600 dark:text-rose-400'
+                            }`}
+                        >
+                            <Timer className="w-3.5 h-3.5" />
+                            {compLiveStatus === 'live'
+                                ? `${formatRemaining(compEndsMs - nowMs)} left`
+                                : compLiveStatus === 'ended'
+                                ? 'Competition Ended'
+                                : 'Not Started'}
+                        </span>
+                    </div>
+                </div>
+            )}
             <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12 bg-slate-50 dark:bg-slate-950">
                 {/* Left Pane: Problem Description & Submissions */}
                 <section className="lg:col-span-5 flex flex-col min-h-0 border-r border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/50">
                     <div className="px-4 py-2.5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2 bg-slate-100/80 dark:bg-slate-900">
                         <div className="flex items-center gap-1">
                             <Link
-                                href="/tasks"
+                                href={competition ? `/competitions/${competition.slug}` : '/tasks'}
                                 className="p-1.5 rounded-md text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200 dark:hover:bg-slate-800 transition mr-1"
-                                title="Back to problems"
+                                title={competition ? 'Back to competition' : 'Back to problems'}
                             >
                                 <ArrowLeft className="w-4 h-4" />
                             </Link>

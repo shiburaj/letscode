@@ -5,6 +5,7 @@ namespace App\Jobs;
 use App\Models\Submission;
 use App\Models\SubmissionResult;
 use App\Models\TestCase;
+use App\Services\CompetitionProgressService;
 use App\Services\Judge0Service;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
@@ -203,6 +204,10 @@ class GradeSubmissionJob implements ShouldQueue
                 'error_message' => $firstSystemMessage ? "Judge0 Internal Error: {$firstSystemMessage}" : null,
                 'graded_at' => now(),
             ]);
+
+            if ($submission->competition_id && $submission->mode === Submission::MODE_SUBMIT) {
+                app(CompetitionProgressService::class)->recordSubmission($submission->fresh(['competition']));
+            }
         } catch (Throwable $e) {
             $submission->update([
                 'status' => Submission::STATUS_SYSTEM_ERROR,

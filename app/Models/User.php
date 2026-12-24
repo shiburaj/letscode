@@ -85,6 +85,13 @@ class User extends Authenticatable
             ->withTimestamps();
     }
 
+    public function competitions(): BelongsToMany
+    {
+        return $this->belongsToMany(Competition::class, 'competition_participants')
+            ->withPivot('joined_at')
+            ->withTimestamps();
+    }
+
     public function submissions(): HasMany
     {
         return $this->hasMany(Submission::class);
