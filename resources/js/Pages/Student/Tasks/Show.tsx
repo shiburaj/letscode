@@ -6,9 +6,11 @@ import remarkGfm from 'remark-gfm';
 import {
     AlertTriangle,
     ArrowLeft,
+    BarChart3,
     CheckCircle2,
     Clock,
     Cpu,
+    ExternalLink,
     History,
     Loader2,
     Play,
@@ -20,10 +22,12 @@ import {
     XCircle,
 } from 'lucide-react';
 import AppLayout from '@/Components/AppLayout';
+import ExecutionResultPopup from '@/Components/ExecutionResultPopup';
 import { DifficultyBadge, VerdictBadge } from '@/Components/StatusBadge';
+import TaskStatsPanel from '@/Components/TaskStatsPanel';
 import { useTheme } from '@/hooks/useTheme';
 import { formatDuration, formatRemaining, useServerClock } from '@/lib/time';
-import { JudgeLanguage, SampleTestCase, SubmissionItem } from '@/types';
+import { JudgeLanguage, SampleTestCase, SubmissionItem, TaskDetailedStats } from '@/types';
 
 interface TaskDetail {
     id: number;
@@ -63,6 +67,7 @@ interface CompetitionContext {
 interface Props {
     task: TaskDetail;
     submissions: SubmissionItem[];
+    task_stats?: TaskDetailedStats | null;
     initial_code: string | null;
     initial_language_id: number | null;
     competition?: CompetitionContext | null;
@@ -75,6 +80,7 @@ function getCsrfToken(): string {
 export default function StudentTaskShow({
     task,
     submissions: initialSubmissions,
+    task_stats = null,
     initial_code,
     initial_language_id,
     competition = null,
@@ -106,19 +112,21 @@ export default function StudentTaskShow({
         return map;
     });
 
-    const [leftTab, setLeftTab] = useState<'description' | 'submissions'>('description');
+    const [leftTab, setLeftTab] = useState<'description' | 'submissions' | 'stats'>('description');
     const [consoleTab, setConsoleTab] = useState<'samples' | 'custom' | 'results'>('samples');
     const [customStdin, setCustomStdin] = useState<string>(task.sample_test_cases[0]?.stdin ?? '');
     const [useCustomInput, setUseCustomInput] = useState(false);
 
     const [submissions, setSubmissions] = useState<SubmissionItem[]>(initialSubmissions);
     const [activeSubmission, setActiveSubmission] = useState<SubmissionItem | null>(null);
+    const [popupSubmission, setPopupSubmission] = useState<SubmissionItem | null>(null);
     const [isDispatching, setIsDispatching] = useState(false);
     const [actionError, setActionError] = useState<string | null>(null);
     const [queueWarning, setQueueWarning] = useState(false);
 
     const pollTimerRef = useRef<number | null>(null);
     const queueStartedAtRef = useRef<number | null>(null);
+    const awaitingPopupIdRef = useRef<number | null>(null);
 
     const currentCode = codeByLang[selectedLangId] ?? '';
 
@@ -166,6 +174,10 @@ export default function StudentTaskShow({
                     pollTimerRef.current = window.setTimeout(tick, 900);
                 } else {
                     setQueueWarning(false);
+                    if (awaitingPopupIdRef.current === updated.id) {
+                        awaitingPopupIdRef.current = null;
+                        setPopupSubmission(updated);
+                    }
                 }
             } catch {
                 pollTimerRef.current = window.setTimeout(tick, 1500);
@@ -218,6 +230,8 @@ export default function StudentTaskShow({
             }
 
             const created: SubmissionItem = data.submission;
+            awaitingPopupIdRef.current = created.id;
+            setPopupSubmission(null);
             setActiveSubmission(created);
             if (mode === 'submit') {
                 setSubmissions((prev) => [created, ...prev]);
@@ -337,6 +351,20 @@ export default function StudentTaskShow({
                                 <History className="w-3.5 h-3.5" />
                                 Submissions ({submissions.length})
                             </button>
+                            {task_stats && (
+                                <button
+                                    type="button"
+                                    onClick={() => setLeftTab('stats')}
+                                    className={`px-3 py-1 rounded-md text-xs font-semibold transition flex items-center gap-1.5 cursor-pointer ${
+                                        leftTab === 'stats'
+                                            ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-xs'
+                                            : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
+                                    }`}
+                                >
+                                    <BarChart3 className="w-3.5 h-3.5" />
+                                    Stats
+                                </button>
+                            )}
                         </div>
 
                         {!task.is_published && (
@@ -400,7 +428,7 @@ export default function StudentTaskShow({
                                     </div>
                                 )}
                             </div>
-                        ) : (
+                        ) : leftTab === 'submissions' ? (
                             <div className="space-y-2.5">
                                 {submissions.length === 0 ? (
                                     <p className="text-sm text-slate-500 dark:text-slate-400 text-center py-10">
@@ -431,7 +459,33 @@ export default function StudentTaskShow({
                                     ))
                                 )}
                             </div>
-                        )}
+                        ) : task_stats ? (
+                            <div className="space-y-4">
+                                <div className="flex items-center justify-between gap-2">
+                                    <div>
+                                        <h2 className="text-sm font-bold text-slate-900 dark:text-white">
+                                            Problem Stats
+                                        </h2>
+                                        <p className="text-xs text-slate-500 dark:text-slate-400">
+                                            See how everyone is performing on this problem.
+                                        </p>
+                                    </div>
+                                    {!competition && (
+                                        <a
+                                            href={`/tasks/${task.slug}/stats`}
+                                            target="_blank"
+                                            rel="noopener noreferrer"
+                                            className="inline-flex items-center gap-1 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 hover:border-sky-500 px-2.5 py-1.5 text-[11px] font-semibold text-sky-600 dark:text-sky-400 transition shrink-0"
+                                            title="Open full stats page in a new tab without losing your code"
+                                        >
+                                            Full Page
+                                            <ExternalLink className="w-3 h-3" />
+                                        </a>
+                                    )}
+                                </div>
+                                <TaskStatsPanel stats={task_stats} compact />
+                            </div>
+                        ) : null}
                     </div>
                 </section>
 
@@ -624,7 +678,17 @@ export default function StudentTaskShow({
 
                             {consoleTab === 'results' && (
                                 <div>
-                                    {!activeSubmission ? (
+                                {isDispatching && !activeSubmission?.id ? (
+                                        <div className="rounded-xl border border-sky-500/30 bg-sky-500/5 dark:bg-sky-500/10 p-4 space-y-2.5 animate-fade-up">
+                                            <div className="flex items-center gap-2.5 text-xs font-semibold text-sky-700 dark:text-sky-300">
+                                                <Loader2 className="w-4 h-4 animate-spin" />
+                                                <span>Sending your code to Judge0...</span>
+                                            </div>
+                                            <div className="h-1.5 w-full rounded-full bg-sky-500/20 overflow-hidden">
+                                                <div className="h-full w-2/5 rounded-full bg-sky-500 animate-shimmer-slide" />
+                                            </div>
+                                        </div>
+                                    ) : !activeSubmission ? (
                                         <p className="text-xs text-slate-500">
                                             Click <strong>Run Samples</strong> or <strong>Submit</strong> to evaluate your code with Judge0.
                                         </p>
@@ -645,13 +709,45 @@ export default function StudentTaskShow({
                                                     )}
                                                 </div>
 
-                                                {activeSubmission.max_time_ms !== null && (
-                                                    <span className="text-xs text-slate-500 dark:text-slate-400 font-mono">
-                                                        Peak: {activeSubmission.max_time_ms} ms ·{' '}
-                                                        {activeSubmission.max_memory_kb ?? 0} KB
-                                                    </span>
-                                                )}
+                                                <div className="flex items-center gap-2">
+                                                    {activeSubmission.max_time_ms !== null && (
+                                                        <span className="text-xs text-slate-500 dark:text-slate-400 font-mono">
+                                                            Peak: {activeSubmission.max_time_ms} ms ·{' '}
+                                                            {activeSubmission.max_memory_kb ?? 0} KB
+                                                        </span>
+                                                    )}
+                                                    {(activeSubmission.status === 'graded' || activeSubmission.status === 'system_error') && (
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => setPopupSubmission(activeSubmission)}
+                                                            className="text-[11px] font-semibold text-sky-600 dark:text-sky-400 hover:underline cursor-pointer"
+                                                        >
+                                                            View Summary
+                                                        </button>
+                                                    )}
+                                                </div>
                                             </div>
+
+                                            {(activeSubmission.status === 'queued' || activeSubmission.status === 'running') && (
+                                                <div className="rounded-xl border border-sky-500/30 bg-sky-500/5 dark:bg-sky-500/10 p-3.5 space-y-2 animate-fade-up">
+                                                    <div className="flex items-center justify-between text-xs font-semibold text-sky-700 dark:text-sky-300">
+                                                        <span className="inline-flex items-center gap-2">
+                                                            <Loader2 className="w-4 h-4 animate-spin" />
+                                                            {activeSubmission.status === 'queued'
+                                                                ? 'Queued — waiting for Judge0 worker...'
+                                                                : activeSubmission.mode === 'run'
+                                                                ? 'Running your code against sample cases...'
+                                                                : 'Grading your solution on all test cases...'}
+                                                        </span>
+                                                        <span className="font-mono text-[11px] uppercase opacity-80">
+                                                            {activeSubmission.status}
+                                                        </span>
+                                                    </div>
+                                                    <div className="h-1.5 w-full rounded-full bg-sky-500/20 overflow-hidden">
+                                                        <div className="h-full w-2/5 rounded-full bg-sky-500 animate-shimmer-slide" />
+                                                    </div>
+                                                </div>
+                                            )}
 
                                             {queueWarning && (
                                                 <div className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-700 dark:text-amber-300 flex items-center gap-2">
@@ -673,10 +769,11 @@ export default function StudentTaskShow({
                                             )}
 
                                             <div className="space-y-2">
-                                                {activeSubmission.results.map((res) => (
+                                                {activeSubmission.results.map((res, idx) => (
                                                     <div
                                                         key={res.id}
-                                                        className="rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 p-3 text-xs"
+                                                        className="rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 p-3 text-xs animate-fade-up"
+                                                        style={{ animationDelay: `${Math.min(idx, 8) * 55}ms` }}
                                                     >
                                                         <div className="flex items-center justify-between gap-2 mb-1">
                                                             <div className="flex items-center gap-2 font-semibold">
@@ -756,6 +853,22 @@ export default function StudentTaskShow({
                     </div>
                 </section>
             </div>
+
+            {popupSubmission && (
+                <ExecutionResultPopup
+                    submission={popupSubmission}
+                    onClose={() => setPopupSubmission(null)}
+                    onInspectConsole={() => {
+                        setPopupSubmission(null);
+                        setConsoleTab('results');
+                    }}
+                    canSubmit={Boolean(selectedLanguage) && !isRunning}
+                    onSubmitSolution={() => {
+                        setPopupSubmission(null);
+                        triggerExecution('submit');
+                    }}
+                />
+            )}
         </AppLayout>
     );
 }

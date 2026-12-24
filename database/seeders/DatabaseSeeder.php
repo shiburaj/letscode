@@ -37,7 +37,7 @@ class DatabaseSeeder extends Seeder
         $teacher = User::updateOrCreate(
             ['email' => 'teacher@letscode.test'],
             [
-                'name' => 'Prof. Ada Lovelace',
+                'name' => 'Prof. Shibu',
                 'password' => 'password',
                 'role' => User::ROLE_TEACHER,
             ]

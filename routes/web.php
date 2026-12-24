@@ -41,6 +41,7 @@ Route::middleware('auth')->group(function () {
     Route::post('/tasks/unlock', [StudentTaskController::class, 'unlock'])
         ->middleware('throttle:codes')
         ->name('tasks.unlock');
+    Route::get('/tasks/{task:slug}/stats', [StudentTaskController::class, 'stats'])->name('tasks.stats');
     Route::get('/tasks/{task:slug}', [StudentTaskController::class, 'show'])->name('tasks.show');
 
     // Student Classes (Google Classroom style)

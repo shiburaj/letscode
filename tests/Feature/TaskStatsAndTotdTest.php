@@ -376,4 +376,135 @@ class TaskStatsAndTotdTest extends TestCase
                 ->where('tasks.1.acceptance_rate', 100)
             );
     }
+
+    public function test_task_stats_page_and_ide_tab_expose_detailed_anonymized_stats(): void
+    {
+        $env = $this->seedBasics();
+        $task = $env['taskOne'];
+
+        // Student A: WA then AC (2 attempts to solve)
+        Submission::create([
+            'task_id' => $task->id,
+            'user_id' => $env['studentA']->id,
+            'judge_language_id' => $env['python']->id,
+            'mode' => Submission::MODE_SUBMIT,
+            'source_code' => 'print("secret-a")',
+            'status' => Submission::STATUS_GRADED,
+            'verdict' => 'Wrong Answer',
+            'score' => 0,
+            'max_score' => 100,
+            'submitted_at' => now(),
+        ]);
+        Submission::create([
+            'task_id' => $task->id,
+            'user_id' => $env['studentA']->id,
+            'judge_language_id' => $env['python']->id,
+            'mode' => Submission::MODE_SUBMIT,
+            'source_code' => 'print("secret-ac")',
+            'status' => Submission::STATUS_GRADED,
+            'verdict' => 'Accepted',
+            'score' => 100,
+            'max_score' => 100,
+            'max_time_ms' => 40,
+            'max_memory_kb' => 8192,
+            'submitted_at' => now(),
+        ]);
+
+        // Student B: TLE in a different language
+        $js = JudgeLanguage::create([
+            'judge0_id' => 63,
+            'name' => 'JavaScript (Node.js)',
+            'monaco_language' => 'javascript',
+            'is_active' => true,
+        ]);
+        Submission::create([
+            'task_id' => $task->id,
+            'user_id' => $env['studentB']->id,
+            'judge_language_id' => $js->id,
+            'mode' => Submission::MODE_SUBMIT,
+            'source_code' => 'while(true){}',
+            'status' => Submission::STATUS_GRADED,
+            'verdict' => 'Time Limit Exceeded',
+            'score' => 0,
+            'max_score' => 100,
+            'submitted_at' => now(),
+        ]);
+
+        // Run mode must be excluded from stats
+        Submission::create([
+            'task_id' => $task->id,
+            'user_id' => $env['studentC']->id,
+            'judge_language_id' => $env['python']->id,
+            'mode' => Submission::MODE_RUN,
+            'source_code' => 'print(1)',
+            'status' => Submission::STATUS_GRADED,
+            'verdict' => 'Accepted',
+            'score' => 100,
+            'max_score' => 100,
+            'submitted_at' => now(),
+        ]);
+
+        // Full stats page
+        $this->actingAs($env['studentB'])
+            ->get("/tasks/{$task->slug}/stats")
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('Student/Tasks/Stats')
+                ->where('stats.summary.total_submissions', 3)
+                ->where('stats.summary.accepted_submissions', 1)
+                ->where('stats.summary.attempted_by', 2)
+                ->where('stats.summary.solved_by', 1)
+                ->where('stats.summary.acceptance_rate', 33)
+                ->where('stats.summary.solve_rate', 50)
+                ->where('stats.summary.avg_attempts_to_solve', 2)
+                ->where('stats.summary.avg_best_score', 50)
+                ->where('stats.performance.fastest_time_ms', 40)
+                ->where('stats.performance.min_memory_kb', 8192)
+                ->has('stats.verdicts', 3)
+                ->has('stats.languages', 2)
+                ->has('stats.activity', 14)
+                ->where('stats.viewer.status', 'attempted')
+                ->where('stats.viewer.attempts_count', 1)
+            );
+
+        // IDE task attempt view also receives task_stats
+        $this->actingAs($env['studentA'])
+            ->get("/tasks/{$task->slug}")
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('Student/Tasks/Show')
+                ->where('task_stats.summary.solved_by', 1)
+                ->where('task_stats.summary.total_submissions', 3)
+                ->where('task_stats.viewer.status', 'solved')
+                ->where('task_stats.viewer.fastest_time_ms', 40)
+            );
+
+        // Private task stats page is forbidden until unlocked
+        $privateTask = Task::create([
+            'teacher_id' => $env['teacher']->id,
+            'title' => 'Private Stats Task',
+            'slug' => 'private-stats-task',
+            'description' => 'Hidden.',
+            'difficulty' => 'hard',
+            'time_limit_sec' => 2.0,
+            'memory_limit_kb' => 128000,
+            'is_published' => true,
+            'visibility' => Task::VISIBILITY_PRIVATE,
+            'access_code' => '654321',
+        ]);
+
+        $this->actingAs($env['studentB'])
+            ->get("/tasks/{$privateTask->slug}/stats")
+            ->assertForbidden();
+
+        $privateTask->unlockedByUsers()->attach($env['studentB']->id, ['unlocked_at' => now()]);
+
+        $this->actingAs($env['studentB'])
+            ->get("/tasks/{$privateTask->slug}/stats")
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('Student/Tasks/Stats')
+                ->where('stats.summary.total_submissions', 0)
+            );
+    }
 }

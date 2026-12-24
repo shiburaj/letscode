@@ -83,3 +83,51 @@ export interface SubmissionItem {
     student_email?: string;
     results: SubmissionResultItem[];
 }
+
+export interface TaskDetailedStats {
+    summary: {
+        total_submissions: number;
+        accepted_submissions: number;
+        attempted_by: number;
+        solved_by: number;
+        acceptance_rate: number | null;
+        solve_rate: number | null;
+        avg_attempts_to_solve: number | null;
+        avg_best_score: number | null;
+        max_points: number;
+    };
+    performance: {
+        fastest_time_ms: number | null;
+        avg_time_ms: number | null;
+        min_memory_kb: number | null;
+        avg_memory_kb: number | null;
+    };
+    verdicts: {
+        verdict: string;
+        count: number;
+        percentage: number;
+    }[];
+    languages: {
+        language_id: number;
+        language_name: string;
+        submissions_count: number;
+        accepted_count: number;
+        acceptance_rate: number;
+        solved_by: number;
+        fastest_time_ms: number | null;
+    }[];
+    activity: {
+        date: string;
+        label: string;
+        submissions: number;
+        accepted: number;
+    }[];
+    viewer: {
+        status: 'solved' | 'attempted' | 'todo';
+        attempts_count: number;
+        best_score: number | null;
+        max_points: number;
+        fastest_time_ms: number | null;
+    } | null;
+    is_competition_scoped: boolean;
+}

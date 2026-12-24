@@ -207,8 +207,42 @@ class TaskController extends Controller
                 'max_points' => (int) $task->testCases()->sum('points'),
             ],
             'submissions' => $recentSubmissions,
+            'task_stats' => TaskStats::detailedForTask($task, $user),
             'initial_code' => $latestAttempt['source_code'] ?? null,
             'initial_language_id' => $latestAttempt['language_id'] ?? null,
+        ]);
+    }
+
+    public function stats(Request $request, Task $task): Response
+    {
+        Gate::authorize('view', $task);
+
+        $user = $request->user();
+        $task->load(['teacher:id,name', 'classroom:id,name', 'languages:id,name']);
+
+        return Inertia::render('Student/Tasks/Stats', [
+            'task' => [
+                'id' => $task->id,
+                'title' => $task->title,
+                'slug' => $task->slug,
+                'difficulty' => $task->difficulty,
+                'visibility' => $task->visibility,
+                'is_published' => $task->is_published,
+                'is_task_of_the_day' => $task->is_task_of_the_day,
+                'classroom_id' => $task->classroom_id,
+                'classroom_name' => $task->classroom?->name,
+                'teacher_name' => $task->teacher?->name,
+                'time_limit_sec' => $task->time_limit_sec,
+                'memory_limit_kb' => $task->memory_limit_kb,
+                'due_at' => $task->due_at?->toIso8601String(),
+                'total_test_cases' => $task->testCases()->count(),
+                'max_points' => (int) $task->testCases()->sum('points'),
+                'languages' => $task->languages->map(fn ($l) => [
+                    'id' => $l->id,
+                    'name' => $l->name,
+                ]),
+            ],
+            'stats' => TaskStats::detailedForTask($task, $user),
         ]);
     }
 }

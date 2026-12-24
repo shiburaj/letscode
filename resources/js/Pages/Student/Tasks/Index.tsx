@@ -365,25 +365,26 @@ export default function StudentTasksIndex({ tasks, task_of_the_day, filters }: P
                                             <DifficultyBadge difficulty={task.difficulty} />
                                         </td>
                                         <td className="px-4 py-3.5 hidden sm:table-cell">
-                                            <div className="space-y-0.5 text-xs">
+                                            <Link
+                                                href={`/tasks/${task.slug}/stats`}
+                                                className="block space-y-0.5 text-xs group"
+                                                title="View full problem statistics"
+                                            >
                                                 <div className="flex items-center gap-2 font-mono">
-                                                    <span
-                                                        className="inline-flex items-center gap-1 text-emerald-600 dark:text-emerald-400 font-semibold"
-                                                        title="Unique students who solved this task"
-                                                    >
+                                                    <span className="inline-flex items-center gap-1 text-emerald-600 dark:text-emerald-400 font-semibold group-hover:underline">
                                                         <Users className="w-3 h-3" />
                                                         {task.solved_by} solved
                                                     </span>
                                                     {task.acceptance_rate !== null && (
-                                                        <span className="text-slate-500 dark:text-slate-400" title="Acceptance rate">
+                                                        <span className="text-slate-500 dark:text-slate-400">
                                                             {task.acceptance_rate}%
                                                         </span>
                                                     )}
                                                 </div>
-                                                <div className="text-[11px] text-slate-500 font-mono">
+                                                <div className="text-[11px] text-slate-500 font-mono group-hover:text-sky-600 dark:group-hover:text-sky-400 transition">
                                                     {task.attempted_by} tried · {task.total_submissions} subs
                                                 </div>
-                                            </div>
+                                            </Link>
                                         </td>
                                         <td className="px-4 py-3.5 hidden md:table-cell">
                                             <div className="flex flex-wrap gap-1">

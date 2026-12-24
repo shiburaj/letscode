@@ -17,7 +17,7 @@ class CodingTaskSeeder extends Seeder
 
         if (! $teacher) {
             $teacher = User::create([
-                'name' => 'Prof. Ada Lovelace',
+                'name' => 'Prof. Shibu',
                 'email' => 'teacher@letscode.test',
                 'password' => 'password',
                 'role' => User::ROLE_TEACHER,

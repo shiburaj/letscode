@@ -11,6 +11,7 @@ use App\Models\Submission;
 use App\Models\Task;
 use App\Services\CompetitionProgressService;
 use App\Support\SubmissionFormatter;
+use App\Support\TaskStats;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -281,6 +282,9 @@ class CompetitionController extends Controller
                 'max_points' => $maxPoints,
             ],
             'submissions' => $recentSubmissions,
+            'task_stats' => ($isOrganizer || ! $competition->isFrozen())
+                ? TaskStats::detailedForTask($task, $user, $competition->id)
+                : null,
             'initial_code' => $latestAttempt['source_code'] ?? null,
             'initial_language_id' => $latestAttempt['language_id'] ?? null,
             'competition' => [
